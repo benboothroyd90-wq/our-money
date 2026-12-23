@@ -21,7 +21,12 @@ h1{font-size:27px;margin:0 0 6px}p{color:var(--muted)}label{display:block;font-s
 <p class="small">It does not change the live Our Money app, and it will not add, edit or delete any financial information. It only signs you in and checks whether your account can read the shared household.</p>
 <label for="email">Email address</label><input id="email" type="email" autocomplete="username" placeholder="Your email address">
 <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Your password">
-<button id="login">Sign in</button><button id="logout" class="secondary hidden">Sign out</button>
+<button id="login">Sign in</button><button id="forgot" class="secondary">Forgot password?</button><button id="logout" class="secondary hidden">Sign out</button>
+<div id="resetBox" class="hidden">
+<label for="newPassword">Choose a new password</label><input id="newPassword" type="password" autocomplete="new-password" minlength="8" placeholder="At least 8 characters">
+<label for="confirmPassword">Confirm new password</label><input id="confirmPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Enter it again">
+<button id="setPassword">Save new password</button>
+</div>
 <div id="status" role="status" aria-live="polite">Not signed in.</div>
 </div>
 <div class="card small">
@@ -33,9 +38,11 @@ h1{font-size:27px;margin:0 0 6px}p{color:var(--muted)}label{display:block;font-s
 const SUPABASE_URL='https://mxgyxiuiiprmodztktnz.supabase.co';
 const SUPABASE_KEY='sb_publishable_26_JIrAHjMurwpd-C-CxEg_neM6KCSy';
 const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-const statusEl=document.getElementById('status'),loginBtn=document.getElementById('login'),logoutBtn=document.getElementById('logout');
+const statusEl=document.getElementById('status'),loginBtn=document.getElementById('login'),logoutBtn=document.getElementById('logout'),forgotBtn=document.getElementById('forgot'),resetBox=document.getElementById('resetBox');
+const redirectUrl=window.location.origin+window.location.pathname;
 function say(s){statusEl.textContent=s}
-function signedIn(on){loginBtn.classList.toggle('hidden',on);logoutBtn.classList.toggle('hidden',!on)}
+function signedIn(on){loginBtn.classList.toggle('hidden',on);logoutBtn.classList.toggle('hidden',!on);forgotBtn.classList.toggle('hidden',on)}
+function showPasswordReset(){resetBox.classList.remove('hidden');loginBtn.classList.add('hidden');forgotBtn.classList.add('hidden');logoutBtn.classList.remove('hidden');say('Password reset link accepted. Choose and save a new password below.');}
 async function checkHousehold(user){
  say('Signed in as '+user.email+'. Checking household access…');
  const {data:members,error}=await client.from('household_members').select('household_id,role').eq('user_id',user.id);
@@ -56,9 +63,28 @@ loginBtn.addEventListener('click',async()=>{
  if(error){say('Sign-in failed: '+error.message+'\nIf this is Poppy’s account, the email may still need confirming. No financial information was changed.');return}
  signedIn(true);await checkHousehold(data.user);
 });
+forgotBtn.addEventListener('click',async()=>{
+ const email=document.getElementById('email').value.trim();
+ if(!email){say('Enter your account email address first, then tap Forgot password?');return}
+ forgotBtn.disabled=true;say('Requesting a password reset email…');
+ const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:redirectUrl});
+ forgotBtn.disabled=false;
+ if(error){say('Could not send reset email: '+error.message);return}
+ say('Password reset email requested. Open the newest email on this device and tap its link. It should return to this page, where you can choose a new password. Check junk mail too.');
+});
+document.getElementById('setPassword').addEventListener('click',async()=>{
+ const p=document.getElementById('newPassword').value,q=document.getElementById('confirmPassword').value;
+ if(p.length<8){say('Choose a password with at least 8 characters.');return}
+ if(p!==q){say('The passwords do not match.');return}
+ const {data,error}=await client.auth.updateUser({password:p});
+ if(error){say('Password could not be updated: '+error.message);return}
+ document.getElementById('newPassword').value='';document.getElementById('confirmPassword').value='';
+ resetBox.classList.add('hidden');signedIn(true);say('Your password has been updated. You are signed in as '+data.user.email+'.');
+ await checkHousehold(data.user);
+});
 logoutBtn.addEventListener('click',async()=>{const {error}=await client.auth.signOut();if(error){say('Sign-out issue: '+error.message);return}signedIn(false);say('Signed out.')});
-client.auth.getSession().then(async({data,error})=>{if(error){say(error.message);return}if(data.session){signedIn(true);await checkHousehold(data.session.user)}});
-client.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'){signedIn(false);say('Signed out.')}});
+client.auth.getSession().then(async({data,error})=>{if(error){say(error.message);return}if(data.session){signedIn(true);if(window.location.hash.includes('type=recovery'))showPasswordReset();else await checkHousehold(data.session.user)}});
+client.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'){signedIn(false);resetBox.classList.add('hidden');say('Signed out.')}else if(event==='PASSWORD_RECOVERY'){showPasswordReset()}});
 </script>
 </body>
 </html>
