@@ -1,87 +1,34 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Our Money — cloud data test</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Our Money — cloud connection diagnostic</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-:root{color-scheme:light;--ink:#28352e;--muted:#69766d;--cream:#faf8f1;--line:#dce2da}
-*{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:22px 16px}
-main{max-width:560px;margin:22px auto}.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px;margin:14px 0}
-h1{font-size:26px;margin:0 0 4px}p{color:var(--muted)}button{border:0;border-radius:10px;background:#496b55;color:#fff;padding:12px 15px;font:inherit;font-weight:650;margin:8px 8px 0 0}button.secondary{background:#e8eee8;color:var(--ink)}button:disabled{opacity:.5}#status{white-space:pre-wrap;background:#f3f6f1;border-radius:10px;padding:14px;min-height:55px}.small{font-size:13px}.safe{font-weight:650;color:#496b55}
-</style>
-</head>
-<body><main>
-<h1>Our Money</h1><p>Private cloud database connection test</p>
-<section class="card">
-<strong class="safe">Separate test page — live app untouched</strong>
-<p class="small">This checks whether your signed-in account can create, read and delete one clearly labelled zero-value test record in the Our Money household. It does not import, edit or delete any real financial records.</p>
-<button id="check">Check sign-in and household</button>
-<button id="write">Create test record</button>
-<button id="read" class="secondary">Read test record</button>
-<button id="delete" class="secondary">Delete test record</button>
-<button id="logout" class="secondary">Sign out</button>
-<div id="status" role="status" aria-live="polite">Checking your sign-in…</div>
-</section>
-<section class="card small"><strong>Safety</strong><p>The test record is titled “Our Money connection test” and has an amount of £0. It is tagged with a unique marker so the delete action only targets this test record. No real financial records are selected or changed.</p></section>
-</main>
+:root{color-scheme:light;--ink:#28352e;--muted:#69766d;--cream:#faf8f1;--line:#dce2da}*{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:22px 16px}main{max-width:560px;margin:22px auto}.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px;margin:14px 0}h1{font-size:26px;margin:0 0 4px}p{color:var(--muted)}button{border:0;border-radius:10px;background:#496b55;color:#fff;padding:13px 16px;font:inherit;font-weight:650;margin:8px 8px 0 0}.secondary{background:#e8eee8;color:var(--ink)}#status{white-space:pre-wrap;background:#f3f6f1;border-radius:10px;padding:14px;min-height:55px}
+</style></head><body><main><h1>Our Money</h1><p>Cloud connection diagnostic</p><section class="card"><strong>Separate diagnostic page — live app untouched</strong><p>This checks the Supabase service and your saved sign-in separately. It does not create, edit or delete financial data.</p>
+<button type="button" onclick="runDiagnostic()">Run connection check</button><button type="button" class="secondary" onclick="window.location.href='https://benboothroyd90-wq.github.io/our-money/auth-test.html?v=2'">Open login test</button><div id="status" role="status" aria-live="polite">Page loaded. Tap Run connection check.</div></section>
+<section class="card"><strong>What this does</strong><p>First checks whether the Supabase service responds, then checks whether this browser has a saved signed-in session. It only reads household membership if a session is available.</p></section></main>
 <script>
-window.addEventListener('load',()=>{setTimeout(()=>{const s=document.getElementById('status');if(s&&s.textContent.includes('Checking your sign-in'))s.textContent='The connection check has not finished. Tap Check sign-in and household once. If it remains stuck, use the troubleshooting message below.';},12000)});
-const URL='https://mxgyxiuiiprmodztktnz.supabase.co';
-const KEY='sb_publishable_26_JIrAHjMurwpd-C-CxEg_neM6KCSy';
-const status=document.getElementById('status');
-const say=s=>status.textContent=s;
-if(!window.supabase){say('The Supabase library did not load. Please refresh this page. If it happens again, tell me.');throw new Error('Supabase JS CDN did not load');}
-const db=window.supabase.createClient(URL,KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
-const marker='our-money-cloud-test-v1';
-let householdId=null,userId=null;
-async function context(){
- say('Checking the saved sign-in session…');
+const SUPABASE_URL='https://mxgyxiuiiprmodztktnz.supabase.co';
+const SUPABASE_KEY='sb_publishable_26_JIrAHjMurwpd-C-CxEg_neM6KCSy';
+const statusEl=document.getElementById('status');
+function show(s){statusEl.textContent=s}
+async function runDiagnostic(){
+ show('Step 1 of 3: checking Supabase service…');
  try{
- const sessionResult=await Promise.race([db.auth.getSession(),new Promise((_,reject)=>setTimeout(()=>reject(new Error('Session check timed out after 10 seconds. Check your connection and try again.')),10000))]);
- const session=sessionResult?.data?.session;
- if(!session?.user){householdId=null;userId=null;say('No saved sign-in found in this browser. Open the login test page, sign in, then return here in the same browser.');return false}
- const user=session.user;
- userId=user.id;
- const {data:members,error:memberError}=await db.from('household_members').select('household_id,role').eq('user_id',user.id);
- if(memberError){say('Membership check failed: '+memberError.message);return false}
- if(!members?.length){say('This account is not linked to a household.');return false}
- householdId=members[0].household_id;
- const {data:home,error:homeError}=await db.from('households').select('name').eq('id',householdId).single();
- if(homeError){say('Household lookup failed: '+homeError.message);return false}
- say('Signed in as '+user.email+'\nHousehold: '+home.name+' ('+members[0].role+')');
- return true;
- }catch(e){say('Connection check did not finish: '+(e?.message||e)+'\n\nTry refreshing once. If it still hangs, send me this message.');return false}
+  const health=await Promise.race([fetch(SUPABASE_URL+'/auth/v1/health',{headers:{apikey:SUPABASE_KEY}}),new Promise((_,reject)=>setTimeout(()=>reject(new Error('Supabase service check timed out after 8 seconds.')),8000))]);
+  show('Step 1 passed: Supabase service responded (HTTP '+health.status+').\nStep 2 of 3: checking the Supabase browser library…');
+  if(!window.supabase){show('Supabase service responded, but the browser library did not load. This may be a CDN/content blocker issue.');return}
+  const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+  show('Step 1 passed. Step 2 passed.\nStep 3 of 3: checking saved sign-in session…');
+  const result=await Promise.race([client.auth.getSession(),new Promise((_,reject)=>setTimeout(()=>reject(new Error('Saved-session check timed out after 8 seconds.')),8000))]);
+  const session=result?.data?.session;
+  if(!session?.user){show('Supabase is responding and the browser library loaded, but this page has no saved sign-in session.\n\nOpen the login test using the button above, sign in, then return here in the same browser.');return}
+  show('Supabase is responding. Browser library loaded.\nSigned in as '+session.user.email+'.\nChecking household membership…');
+  const m=await Promise.race([client.from('household_members').select('household_id,role').eq('user_id',session.user.id),new Promise((_,reject)=>setTimeout(()=>reject(new Error('Membership query timed out after 8 seconds.')),8000))]);
+  if(m.error){show('Signed in, but membership query failed: '+m.error.message);return}
+  if(!m.data?.length){show('Signed in, but this account has no household membership.');return}
+  const h=await client.from('households').select('name').eq('id',m.data[0].household_id).single();
+  if(h.error){show('Membership found, but household lookup failed: '+h.error.message);return}
+  show('SUCCESS — '+session.user.email+' is signed in.\nHousehold: '+h.data.name+' ('+m.data[0].role+').\nRead-only diagnostic complete. No financial data changed.');
+ }catch(e){show('Connection diagnostic stopped: '+(e?.message||String(e))+'\n\nPlease send me a screenshot of this exact message.')}
 }
-async function findTest(){
- if(!householdId && !(await context()))return null;
- const {data,error}=await db.from('financial_records').select('id,title,amount,details,created_at').eq('household_id',householdId).contains('details',{our_money_test_marker:marker}).limit(5);
- if(error){say('Could not read test record: '+error.message);return null}
- return data||[];
-}
-document.getElementById('check').onclick=()=>context();
-document.getElementById('write').onclick=async()=>{
- if(!(await context()))return;
- const existing=await findTest();
- if(existing===null)return;
- if(existing.length){say('A test record already exists. Use Read or Delete rather than creating another.');return}
- const {data,error}=await db.from('financial_records').insert({household_id:householdId,record_type:'test',title:'Our Money connection test',owner:'Ben',amount:0,currency:'GBP',details:{our_money_test_marker:marker,note:'Synthetic zero-value connectivity test only'},created_by:userId}).select('id,title,amount').single();
- if(error){say('Create test record failed: '+error.message);return}
- say('SUCCESS — test record created and returned by Supabase.\n'+data.title+' — £'+Number(data.amount).toFixed(2)+'\nTest ID: '+data.id+'\nNo real financial data was changed.');
-};
-document.getElementById('read').onclick=async()=>{
- const rows=await findTest();if(rows===null)return;
- say(rows.length?'SUCCESS — read '+rows.length+' test record(s):\n'+rows.map(x=>x.title+' — £'+Number(x.amount).toFixed(2)+' — '+x.id).join('\n'):'No test record found. Create one to test write access.');
-};
-document.getElementById('delete').onclick=async()=>{
- const rows=await findTest();if(rows===null)return;
- if(!rows.length){say('No tagged test record found. Nothing was deleted.');return}
- const ids=rows.map(x=>x.id);
- const {error}=await db.from('financial_records').delete().in('id',ids).eq('household_id',householdId).contains('details',{our_money_test_marker:marker});
- if(error){say('Delete test record failed: '+error.message);return}
- say('SUCCESS — deleted '+ids.length+' tagged test record(s). No real financial records were touched.');
-};
-document.getElementById('logout').onclick=async()=>{const {error}=await db.auth.signOut();say(error?'Sign out failed: '+error.message:'Signed out.');householdId=null;userId=null};
-context();
 </script></body></html>
