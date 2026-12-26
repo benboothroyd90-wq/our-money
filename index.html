@@ -57,8 +57,22 @@ body{font-size:14px}
 .brand-heart{color:#a65f42;font-size:1.12em;font-weight:500;display:inline-block;transform:rotate(-12deg);margin-left:2px}
 @media(max-width:480px){.formgrid{grid-template-columns:minmax(0,1fr)}.field{min-width:0}.field input,.field select,.field textarea{width:100%;max-width:100%;min-width:0}.modal{padding-left:16px;padding-right:16px}}
 </style>
-</head>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+#omAuthGate{position:fixed;inset:0;z-index:99999;background:#f8f7f1;display:flex;align-items:center;justify-content:center;padding:22px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#28352e}
+#omAuthGate .om-panel{width:100%;max-width:390px;background:#fff;border:1px solid #dce2da;border-radius:20px;padding:25px;box-shadow:0 12px 40px #26352e12}
+#omAuthGate h1{font-size:27px;margin:0 0 6px}#omAuthGate p{color:#68766d;font-size:14px}
+#omAuthGate label{display:block;font-size:13px;font-weight:650;margin:14px 0 5px}
+#omAuthGate input{width:100%;padding:13px;border:1px solid #ccd5cc;border-radius:10px;font:inherit;box-sizing:border-box}
+#omAuthGate button{width:100%;margin-top:16px;padding:13px;border:0;border-radius:10px;background:#496b55;color:white;font:inherit;font-weight:700}
+#omAuthMsg{white-space:pre-wrap;min-height:22px;font-size:13px;color:#526458;margin-top:12px}
+#omAuthSignout{position:fixed;z-index:9999;top:8px;right:8px;background:#e8eee8;color:#28352e;border:0;border-radius:9px;padding:7px 10px;font-size:12px}
+</style></head>
 <body>
+<div id="omAuthGate"><div class="om-panel"><h1>Our Money</h1><p>Sign in to access your household app.</p>
+<form id="omLoginForm"><label for="omEmail">Email address</label><input id="omEmail" type="email" autocomplete="username" required value="ben.boothroyd90@gmail.com"><label for="omPassword">Password</label><input id="omPassword" type="password" autocomplete="current-password" required><button id="omLoginButton" type="submit">Sign in</button></form>
+<button id="omForgot" type="button" style="background:#e8eee8;color:#28352e;margin-top:9px">Forgot password?</button><div id="omAuthMsg" role="status">Secure household sign-in</div></div></div>
+<button id="omAuthSignout" type="button" style="display:none">Sign out</button>
 <div class="app">
  <header class="top"><div><div class="brand-wrap"><div class="brand">Our Money <span class="brand-heart" aria-hidden="true">♡</span></div><svg class="header-sprig" viewBox="0 0 116 82" aria-hidden="true"><path d="M9 76C34 57 52 36 83 5" fill="none" stroke="#68764d" stroke-width="2.2" stroke-linecap="round"/><path d="M28 61C10 59 4 48 7 37C22 38 31 47 28 61Z" fill="#87956a"/><path d="M43 48C27 40 25 28 32 18C45 26 50 37 43 48Z" fill="#718257"/><path d="M56 35C49 19 54 8 66 3C73 18 69 29 56 35Z" fill="#a0a77c"/><path d="M61 31C75 31 85 23 85 11C70 10 62 18 61 31Z" fill="#7d8b5e"/><path d="M34 57C45 64 56 63 64 54C52 46 41 48 34 57Z" fill="#a0a77c"/><path d="M77 14C90 21 102 17 109 7C96 -1 84 2 77 14Z" fill="#87956a"/></svg><div class="sub">HOUSEHOLD FINANCES</div></div></div><button class="btn smallbtn" id="addQuick">＋ Add</button></header>
  <div class="period"><button id="prev" aria-label="Previous period">‹</button><select id="periodSelect" aria-label="Budget period"></select><button id="next" aria-label="Next period">›</button><button class="today" id="today">Today</button></div>
@@ -174,5 +188,15 @@ $('exportData').onclick=()=>{let blob=new Blob([JSON.stringify({app:'Our Money',
 $('importData').onclick=()=>$('importFile').click();$('importFile').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let data=JSON.parse(await f.text());if(!data.state||!Array.isArray(data.state.transactions))throw Error('This does not look like an Our Money backup.');if(confirm('Replace the current app data with this backup?')){state=data.state;await saveState();render();alert('Backup imported successfully.')}}catch(err){alert('Import failed: '+err.message)}e.target.value=''};
 $('resetData').onclick=()=>{if(confirm('Delete ALL Our Money data from this browser? Export a backup first if you need it.')){state={settings:{weeklyAllowance:300,categories:[{id:'food',name:'Food & groceries',budget:0},{id:'travel',name:'Travel',budget:0},{id:'household',name:'Household',budget:0},{id:'personal',name:'Personal',budget:0},{id:'eating-out',name:'Eating out',budget:0},{id:'entertainment',name:'Entertainment',budget:0},{id:'other',name:'Other',budget:0}]},transactions:[],bills:[],incomes:[],oneoffs:[],debts:[],goals:[]};saveState().then(()=>{render();alert('App data deleted.')}).catch(showSaveError)}};
 (async()=>{try{db=await openDB();await loadState();$('storageStatus').textContent='IndexedDB is available. Changes are written in a database transaction before success is shown. Data stays in this browser on this device; export backups regularly.';render()}catch(e){$('storageStatus').textContent='Browser database unavailable. This app cannot safely save data in this browser. Try opening the HTML file in Safari or Chrome rather than an embedded preview.';alert('Our Money could not open browser storage. Do not enter financial data in this session. '+e.message)}})();
+</script>
+<script>
+(()=>{const supa=window.supabase.createClient('https://mxgyxiuiiprmodztktnz.supabase.co','sb_publishable_26_JIrAHjMurwpd-C-CxEg_neM6KCSy',{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+const gate=document.getElementById('omAuthGate'),msg=document.getElementById('omAuthMsg'),form=document.getElementById('omLoginForm'),btn=document.getElementById('omLoginButton'),signout=document.getElementById('omAuthSignout');const say=t=>msg.textContent=t;
+async function verify(session){if(!session?.user)return;say('Checking household access…');const {data:members,error}=await supa.from('household_members').select('household_id,role').eq('user_id',session.user.id);if(error){say('Signed in, but household access failed: '+error.message);return}if(!members?.length){say('This account is not linked to an Our Money household.');return}const {error:homeError}=await supa.from('households').select('name').eq('id',members[0].household_id).single();if(homeError){say('Household check failed: '+homeError.message);return}gate.style.display='none';signout.style.display='block'}
+form.addEventListener('submit',async e=>{e.preventDefault();btn.disabled=true;say('Signing in securely…');try{const {data,error}=await supa.auth.signInWithPassword({email:document.getElementById('omEmail').value.trim(),password:document.getElementById('omPassword').value});if(error)throw error;await verify(data.session)}catch(err){say('Sign-in failed: '+(err.message||err))}finally{btn.disabled=false}});
+document.getElementById('omForgot').addEventListener('click',async()=>{const email=document.getElementById('omEmail').value.trim();if(!email){say('Enter your email address first.');return}say('Requesting password reset…');const {error}=await supa.auth.resetPasswordForEmail(email,{redirectTo:'https://benboothroyd90-wq.github.io/our-money/auth-test.html'});say(error?'Reset request failed: '+error.message:'If the address is registered, a password reset email will arrive.')});
+signout.addEventListener('click',async()=>{await supa.auth.signOut();signout.style.display='none';gate.style.display='flex';say('Signed out.')});
+supa.auth.getSession().then(({data,error})=>{if(error){say(error.message);return}if(data.session)verify(data.session);else say('Please sign in with your Our Money account.')});
+})();
 </script>
 </body></html>
