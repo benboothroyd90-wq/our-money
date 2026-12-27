@@ -199,9 +199,9 @@ function omStateRecordCount(st){return Object.values(omCollections).reduce((n,k)
 async function omSaveLocalOnly(){return new Promise((resolve,reject)=>{let tx=db.transaction(STORE,'readwrite');tx.objectStore(STORE).put(state,'main');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error('Local save failed'))})}
 async function omFetchCloud(){
  const [rr,cc,ss]=await Promise.all([
-  supa.from('financial_records').select('*').eq('household_id',omHouseholdId),
-  supa.from('budget_categories').select('*').eq('household_id',omHouseholdId),
-  supa.from('household_settings').select('*').eq('household_id',omHouseholdId).single()
+  window.omSupa.from('financial_records').select('*').eq('household_id',omHouseholdId),
+  window.omSupa.from('budget_categories').select('*').eq('household_id',omHouseholdId),
+  window.omSupa.from('household_settings').select('*').eq('household_id',omHouseholdId).single()
  ]);
  if(rr.error)throw rr.error;if(cc.error)throw cc.error;if(ss.error)throw ss.error;
  const next={settings:{...(state.settings||{}),personalAllowances:{Ben:Number(ss.data.ben_allowance),Poppy:Number(ss.data.poppy_allowance)},categories:cc.data.map(c=>({id:c.id,name:c.name,budget:Number(c.budget_amount)}))},transactions:[],bills:[],incomes:[],oneoffs:[],debts:[],goals:[]};
@@ -212,11 +212,11 @@ async function omPushAllLocal(){
  omEnsureCategoryIds();
  const rows=[];
  for(const [key,type] of Object.entries(omCollections))for(const x of state[key]||[])rows.push(omRecordObject(type,x));
- for(let i=0;i<rows.length;i+=100){const {error}=await supa.from('financial_records').upsert(rows.slice(i,i+100),{onConflict:'id'});if(error)throw error}
+ for(let i=0;i<rows.length;i+=100){const {error}=await window.omSupa.from('financial_records').upsert(rows.slice(i,i+100),{onConflict:'id'});if(error)throw error}
  const cats=(state.settings.categories||[]).map(c=>({id:c.id,household_id:omHouseholdId,name:c.name,budget_amount:Number(c.budget)||0}));
- if(cats.length){const {error}=await supa.from('budget_categories').upsert(cats,{onConflict:'id'});if(error)throw error}
+ if(cats.length){const {error}=await window.omSupa.from('budget_categories').upsert(cats,{onConflict:'id'});if(error)throw error}
  const a=state.settings.personalAllowances||{Ben:200,Poppy:200};
- const {error}=await supa.from('household_settings').update({ben_allowance:Number(a.Ben??200),poppy_allowance:Number(a.Poppy??200),currency:'GBP',updated_at:new Date().toISOString()}).eq('household_id',omHouseholdId);
+ const {error}=await window.omSupa.from('household_settings').update({ben_allowance:Number(a.Ben??200),poppy_allowance:Number(a.Poppy??200),currency:'GBP',updated_at:new Date().toISOString()}).eq('household_id',omHouseholdId);
  if(error)throw error
 }
 async function omSyncChanges(){
@@ -227,18 +227,18 @@ async function omSyncChanges(){
   for(const [key,type] of Object.entries(omCollections)){
    const before=new Map((prev[key]||[]).map(x=>[x.id,JSON.stringify(x)])),after=state[key]||[],changed=after.filter(x=>!before.has(x.id)||before.get(x.id)!==JSON.stringify(x));
    const rows=changed.map(x=>omRecordObject(type,x));
-   for(let i=0;i<rows.length;i+=100){const {error}=await supa.from('financial_records').upsert(rows.slice(i,i+100),{onConflict:'id'});if(error)throw error}
+   for(let i=0;i<rows.length;i+=100){const {error}=await window.omSupa.from('financial_records').upsert(rows.slice(i,i+100),{onConflict:'id'});if(error)throw error}
    const live=new Set(after.map(x=>x.id)),removed=(prev[key]||[]).filter(x=>!live.has(x.id)).map(x=>x.id);
-   if(removed.length){const {error}=await supa.from('financial_records').delete().eq('household_id',omHouseholdId).in('id',removed);if(error)throw error}
+   if(removed.length){const {error}=await window.omSupa.from('financial_records').delete().eq('household_id',omHouseholdId).in('id',removed);if(error)throw error}
   }
   omEnsureCategoryIds();const oldCats=new Map((prev.settings?.categories||[]).map(c=>[c.id,JSON.stringify(c)])),cats=state.settings.categories||[];
   const changedCats=cats.filter(c=>!oldCats.has(c.id)||oldCats.get(c.id)!==JSON.stringify(c)).map(c=>({id:c.id,household_id:omHouseholdId,name:c.name,budget_amount:Number(c.budget)||0}));
-  if(changedCats.length){const {error}=await supa.from('budget_categories').upsert(changedCats,{onConflict:'id'});if(error)throw error}
+  if(changedCats.length){const {error}=await window.omSupa.from('budget_categories').upsert(changedCats,{onConflict:'id'});if(error)throw error}
   const currentCatIds=new Set(cats.map(c=>c.id)),removedCats=(prev.settings?.categories||[]).filter(c=>!currentCatIds.has(c.id)).map(c=>c.id);
-  if(removedCats.length){const {error}=await supa.from('budget_categories').delete().eq('household_id',omHouseholdId).in('id',removedCats);if(error)throw error}
+  if(removedCats.length){const {error}=await window.omSupa.from('budget_categories').delete().eq('household_id',omHouseholdId).in('id',removedCats);if(error)throw error}
   const a=state.settings.personalAllowances||{Ben:200,Poppy:200},b=prev.settings?.personalAllowances||{};
   if(Number(a.Ben??200)!==Number(b.Ben??200)||Number(a.Poppy??200)!==Number(b.Poppy??200)){
-   const {error}=await supa.from('household_settings').update({ben_allowance:Number(a.Ben??200),poppy_allowance:Number(a.Poppy??200),updated_at:new Date().toISOString()}).eq('household_id',omHouseholdId);if(error)throw error
+   const {error}=await window.omSupa.from('household_settings').update({ben_allowance:Number(a.Ben??200),poppy_allowance:Number(a.Poppy??200),updated_at:new Date().toISOString()}).eq('household_id',omHouseholdId);if(error)throw error
   }
   omCloudSnapshot=omClone(state);
  }finally{omCloudBusy=false}
@@ -259,10 +259,10 @@ async function omInitialiseCloud(){
    const blob=new Blob([backup],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='our-money-pre-cloud-backup-'+iso(new Date())+'.json';a.click();URL.revokeObjectURL(url);
    await omPushAllLocal();omCloudSnapshot=omClone(state)
   }else{omCloudReady=false;$('storageStatus').textContent='Signed in. Existing records remain on this device; cloud sharing is paused until they are imported.';return}
- }else{state=fresh;if(!(state.settings.categories||[]).length){state.settings.categories=[{id:'food',name:'Food & groceries',budget:0},{id:'travel',name:'Travel',budget:0},{id:'household',name:'Household',budget:0},{id:'personal',name:'Personal',budget:0},{id:'eating-out',name:'Eating out',budget:0},{id:'entertainment',name:'Entertainment',budget:0},{id:'other',name:'Other',budget:0}];omEnsureCategoryIds();const defaults=state.settings.categories.map(c=>({id:c.id,household_id:omHouseholdId,name:c.name,budget_amount:0}));const {error}=await supa.from('budget_categories').upsert(defaults,{onConflict:'id'});if(error)throw error}await omSaveLocalOnly();omCloudSnapshot=omClone(state)}
+ }else{state=fresh;if(!(state.settings.categories||[]).length){state.settings.categories=[{id:'food',name:'Food & groceries',budget:0},{id:'travel',name:'Travel',budget:0},{id:'household',name:'Household',budget:0},{id:'personal',name:'Personal',budget:0},{id:'eating-out',name:'Eating out',budget:0},{id:'entertainment',name:'Entertainment',budget:0},{id:'other',name:'Other',budget:0}];omEnsureCategoryIds();const defaults=state.settings.categories.map(c=>({id:c.id,household_id:omHouseholdId,name:c.name,budget_amount:0}));const {error}=await window.omSupa.from('budget_categories').upsert(defaults,{onConflict:'id'});if(error)throw error}await omSaveLocalOnly();omCloudSnapshot=omClone(state)}
  omCloudReady=true;$('storageStatus').textContent='Connected to shared household storage. Changes sync across signed-in devices.';
- if(omCloudChannel)await supa.removeChannel(omCloudChannel);
- omCloudChannel=supa.channel('our-money-household-'+omHouseholdId)
+ if(omCloudChannel)await window.omSupa.removeChannel(omCloudChannel);
+ omCloudChannel=window.omSupa.channel('our-money-household-'+omHouseholdId)
   .on('postgres_changes',{event:'*',schema:'public',table:'financial_records',filter:'household_id=eq.'+omHouseholdId},()=>omApplyCloud().catch(e=>console.error('Cloud refresh failed',e)))
   .on('postgres_changes',{event:'*',schema:'public',table:'budget_categories',filter:'household_id=eq.'+omHouseholdId},()=>omApplyCloud().catch(e=>console.error('Cloud refresh failed',e)))
   .on('postgres_changes',{event:'*',schema:'public',table:'household_settings',filter:'household_id=eq.'+omHouseholdId},()=>omApplyCloud().catch(e=>console.error('Cloud refresh failed',e)))
@@ -288,6 +288,7 @@ window.omStartApp=async function(){if(window.omAppStarted)return;window.omAppSta
 (()=>{
 const supa=window.supabase.createClient('https://mxgyxiuiiprmodztktnz.supabase.co','sb_publishable_26_JIrAHjMurwpd-C-CxEg_neM6KCSy',{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const gate=document.getElementById('omAuthGate'),msg=document.getElementById('omAuthMsg'),form=document.getElementById('omLoginForm'),btn=document.getElementById('omLoginButton'),signout=document.getElementById('omAuthSignout');
+window.omSupa=supa;
 let authorizedUserId=null, verifying=false;
 const say=t=>msg.textContent=t;
 async function verify(session){
