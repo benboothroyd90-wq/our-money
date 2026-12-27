@@ -71,7 +71,7 @@ body{font-size:14px}
 <body>
 <div id="omAuthGate"><div class="om-panel"><h1>Our Money</h1><p>Sign in to access your household app.</p>
 <form id="omLoginForm"><label for="omEmail">Email address</label><input id="omEmail" type="email" autocomplete="username" required value="ben.boothroyd90@gmail.com"><label for="omPassword">Password</label><input id="omPassword" type="password" autocomplete="current-password" required><button id="omLoginButton" type="submit">Sign in</button></form>
-<button id="omForgot" type="button" style="background:#e8eee8;color:#28352e;margin-top:9px">Forgot password?</button><div id="omAuthMsg" role="status">Secure household sign-in</div></div></div>
+<button id="omForgot" type="button" style="background:#e8eee8;color:#28352e;margin-top:9px">Forgot password?</button><form id="omPasswordResetForm" style="display:none"><label for="omNewPassword">Choose a new password</label><input id="omNewPassword" type="password" autocomplete="new-password" minlength="8" required><button type="submit">Save new password</button></form><div id="omAuthMsg" role="status">Secure household sign-in</div></div></div>
 <button id="omAuthSignout" type="button" style="display:none">Sign out</button>
 <div class="app">
  <header class="top"><div><div class="brand-wrap"><div class="brand">Our Money <span class="brand-heart" aria-hidden="true">♡</span></div><svg class="header-sprig" viewBox="0 0 116 82" aria-hidden="true"><path d="M9 76C34 57 52 36 83 5" fill="none" stroke="#68764d" stroke-width="2.2" stroke-linecap="round"/><path d="M28 61C10 59 4 48 7 37C22 38 31 47 28 61Z" fill="#87956a"/><path d="M43 48C27 40 25 28 32 18C45 26 50 37 43 48Z" fill="#718257"/><path d="M56 35C49 19 54 8 66 3C73 18 69 29 56 35Z" fill="#a0a77c"/><path d="M61 31C75 31 85 23 85 11C70 10 62 18 61 31Z" fill="#7d8b5e"/><path d="M34 57C45 64 56 63 64 54C52 46 41 48 34 57Z" fill="#a0a77c"/><path d="M77 14C90 21 102 17 109 7C96 -1 84 2 77 14Z" fill="#87956a"/></svg><div class="sub">HOUSEHOLD FINANCES</div></div></div><button class="btn smallbtn" id="addQuick">＋ Add</button></header>
@@ -317,7 +317,7 @@ async function verify(session){
   if(homeError)throw homeError;
   authorizedUserId=session.user.id;
   if(!window.omAppStarted)await window.omStartApp();
-  if(window.omAppStarted){omHouseholdId=members[0].household_id;await omInitialiseCloud();gate.style.display='none';signout.style.display='block';say('Signed in to '+home.name+'.')}
+  if(window.omAppStarted){omHouseholdId=members[0].household_id;await omInitialiseCloud();if(!omCloudReady||omStateRecordCount(state)===0){gate.style.display='flex';say('Your sign-in worked, but shared financial data did not load. Please do not add or edit records yet.');return}gate.style.display='none';signout.style.display='block';say('Signed in to '+home.name+'. '+omStateRecordCount(state)+' shared records loaded.')}
  }catch(err){authorizedUserId=null;say('Household access check failed: '+(err.message||err))}
  finally{verifying=false}
 }
@@ -337,9 +337,25 @@ signout.addEventListener('click',async()=>{
  if(error){say('Sign-out failed: '+error.message);return}
  authorizedUserId=null;signout.style.display='none';gate.style.display='flex';say('Signed out.')
 });
+let passwordRecovery=false;
+const resetForm=document.getElementById('omPasswordResetForm');
 supa.auth.onAuthStateChange((event,session)=>{
- if(event==='SIGNED_OUT'){authorizedUserId=null;signout.style.display='none';gate.style.display='flex';say('Please sign in to continue.')}
- else if(event==='SIGNED_IN'||event==='TOKEN_REFRESHED'){if(session)setTimeout(()=>verify(session),0)}
+ if(event==='PASSWORD_RECOVERY'){
+  passwordRecovery=true;form.style.display='none';document.getElementById('omForgot').style.display='none';
+  resetForm.style.display='block';gate.style.display='flex';say('Choose a new password to finish resetting your account.');
+ }else if(event==='SIGNED_OUT'){authorizedUserId=null;signout.style.display='none';gate.style.display='flex';say('Please sign in to continue.')}
+ else if((event==='SIGNED_IN'||event==='TOKEN_REFRESHED')&&session&&!passwordRecovery){setTimeout(()=>verify(session),0)}
+});
+resetForm.addEventListener('submit',async e=>{
+ e.preventDefault();const password=document.getElementById('omNewPassword').value;
+ if(password.length<8){say('Please use at least 8 characters.');return}
+ const submit=resetForm.querySelector('button');submit.disabled=true;say('Saving your new password…');
+ try{const {error}=await supa.auth.updateUser({password});if(error)throw error;
+  passwordRecovery=false;resetForm.style.display='none';form.style.display='block';document.getElementById('omForgot').style.display='block';
+  document.getElementById('omPassword').value=password;say('Password updated. Opening your household…');
+  const {data:{session}}=await supa.auth.getSession();await verify(session);
+ }catch(err){say('Could not update password: '+(err.message||err))}
+ finally{submit.disabled=false}
 });
 supa.auth.getSession().then(({data,error})=>{
  if(error){say('Could not check sign-in: '+error.message);return}
