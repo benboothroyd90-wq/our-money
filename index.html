@@ -181,6 +181,7 @@ function loadState(){return new Promise((resolve,reject)=>{let tx=db.transaction
 let omHouseholdId=null,omCloudReady=false,omCloudBusy=false,omCloudSnapshot=null,omCloudChannel=null,omApplyingRemote=false;
 const omCollections={transactions:'transaction',bills:'bill',incomes:'income',oneoffs:'oneoff',debts:'debt',goals:'goal'};
 function omClone(v){return JSON.parse(JSON.stringify(v))}
+function omEnsureCategoryIds(){(state.settings.categories||[]).forEach(c=>{if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(c.id||'')))c.id=crypto.randomUUID()})}
 function omRecordObject(type,x){
  const core={id:x.id,household_id:omHouseholdId,record_type:type,title:x.description||x.name||'',owner:x.owner||'Joint',amount:Number(x.amount??x.balance??x.target??0),currency:'GBP',category:x.category||null,effective_date:x.date||x.firstDate||null,due_date:type==='bill'?x.date||null:null,frequency:x.frequency||null,details:{...x}};
  delete core.details.id;return core
@@ -208,6 +209,7 @@ async function omFetchCloud(){
  return next
 }
 async function omPushAllLocal(){
+ omEnsureCategoryIds();
  const rows=[];
  for(const [key,type] of Object.entries(omCollections))for(const x of state[key]||[])rows.push(omRecordObject(type,x));
  for(let i=0;i<rows.length;i+=100){const {error}=await supa.from('financial_records').upsert(rows.slice(i,i+100),{onConflict:'id'});if(error)throw error}
@@ -229,7 +231,7 @@ async function omSyncChanges(){
    const live=new Set(after.map(x=>x.id)),removed=(prev[key]||[]).filter(x=>!live.has(x.id)).map(x=>x.id);
    if(removed.length){const {error}=await supa.from('financial_records').delete().eq('household_id',omHouseholdId).in('id',removed);if(error)throw error}
   }
-  const oldCats=new Map((prev.settings?.categories||[]).map(c=>[c.id,JSON.stringify(c)])),cats=state.settings.categories||[];
+  omEnsureCategoryIds();const oldCats=new Map((prev.settings?.categories||[]).map(c=>[c.id,JSON.stringify(c)])),cats=state.settings.categories||[];
   const changedCats=cats.filter(c=>!oldCats.has(c.id)||oldCats.get(c.id)!==JSON.stringify(c)).map(c=>({id:c.id,household_id:omHouseholdId,name:c.name,budget_amount:Number(c.budget)||0}));
   if(changedCats.length){const {error}=await supa.from('budget_categories').upsert(changedCats,{onConflict:'id'});if(error)throw error}
   const currentCatIds=new Set(cats.map(c=>c.id)),removedCats=(prev.settings?.categories||[]).filter(c=>!currentCatIds.has(c.id)).map(c=>c.id);
@@ -257,7 +259,7 @@ async function omInitialiseCloud(){
    const blob=new Blob([backup],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='our-money-pre-cloud-backup-'+iso(new Date())+'.json';a.click();URL.revokeObjectURL(url);
    await omPushAllLocal();omCloudSnapshot=omClone(state)
   }else{omCloudReady=false;$('storageStatus').textContent='Signed in. Existing records remain on this device; cloud sharing is paused until they are imported.';return}
- }else{state=fresh;if(!(state.settings.categories||[]).length){state.settings.categories=[{id:'food',name:'Food & groceries',budget:0},{id:'travel',name:'Travel',budget:0},{id:'household',name:'Household',budget:0},{id:'personal',name:'Personal',budget:0},{id:'eating-out',name:'Eating out',budget:0},{id:'entertainment',name:'Entertainment',budget:0},{id:'other',name:'Other',budget:0}];const defaults=state.settings.categories.map(c=>({id:c.id,household_id:omHouseholdId,name:c.name,budget_amount:0}));const {error}=await supa.from('budget_categories').upsert(defaults,{onConflict:'id'});if(error)throw error}await omSaveLocalOnly();omCloudSnapshot=omClone(state)}
+ }else{state=fresh;if(!(state.settings.categories||[]).length){state.settings.categories=[{id:'food',name:'Food & groceries',budget:0},{id:'travel',name:'Travel',budget:0},{id:'household',name:'Household',budget:0},{id:'personal',name:'Personal',budget:0},{id:'eating-out',name:'Eating out',budget:0},{id:'entertainment',name:'Entertainment',budget:0},{id:'other',name:'Other',budget:0}];omEnsureCategoryIds();const defaults=state.settings.categories.map(c=>({id:c.id,household_id:omHouseholdId,name:c.name,budget_amount:0}));const {error}=await supa.from('budget_categories').upsert(defaults,{onConflict:'id'});if(error)throw error}await omSaveLocalOnly();omCloudSnapshot=omClone(state)}
  omCloudReady=true;$('storageStatus').textContent='Connected to shared household storage. Changes sync across signed-in devices.';
  if(omCloudChannel)await supa.removeChannel(omCloudChannel);
  omCloudChannel=supa.channel('our-money-household-'+omHouseholdId)
