@@ -248,7 +248,8 @@ async function omApplyCloud(){
 }
 async function omInitialiseCloud(){
  const fresh=await omFetchCloud(),remoteCount=omStateRecordCount(fresh),localCount=omStateRecordCount(state);
- if(remoteCount>0){state=fresh;await omSaveLocalOnly();omCloudSnapshot=omClone(state)}
+ if(remoteCount>0&&localCount>0){omCloudReady=false;$('storageStatus').textContent='Both this device and the shared cloud contain records. No data has been overwritten; a safe merge needs review.';alert('Our Money found records both on this device and in the shared cloud. To protect your finances, it has not overwritten either copy. Please contact support before editing until we prepare a safe merge.');return}
+ else if(remoteCount>0){state=fresh;await omSaveLocalOnly();omCloudSnapshot=omClone(state)}
  else if(localCount>0){
   const backup=JSON.stringify({app:'Our Money',version:1,exportedAt:new Date().toISOString(),state},null,2);
   const accept=confirm('Your existing device has '+localCount+' financial records, while the shared cloud is empty. Before importing, a backup will be downloaded. Upload these existing records to the shared household so both users can see them? Choose Cancel to leave them on this device for now.');
@@ -256,7 +257,7 @@ async function omInitialiseCloud(){
    const blob=new Blob([backup],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='our-money-pre-cloud-backup-'+iso(new Date())+'.json';a.click();URL.revokeObjectURL(url);
    await omPushAllLocal();omCloudSnapshot=omClone(state)
   }else{omCloudReady=false;$('storageStatus').textContent='Signed in. Existing records remain on this device; cloud sharing is paused until they are imported.';return}
- }else{state=fresh;await omSaveLocalOnly();omCloudSnapshot=omClone(state)}
+ }else{state=fresh;if(!(state.settings.categories||[]).length){state.settings.categories=[{id:'food',name:'Food & groceries',budget:0},{id:'travel',name:'Travel',budget:0},{id:'household',name:'Household',budget:0},{id:'personal',name:'Personal',budget:0},{id:'eating-out',name:'Eating out',budget:0},{id:'entertainment',name:'Entertainment',budget:0},{id:'other',name:'Other',budget:0}];const defaults=state.settings.categories.map(c=>({id:c.id,household_id:omHouseholdId,name:c.name,budget_amount:0}));const {error}=await supa.from('budget_categories').upsert(defaults,{onConflict:'id'});if(error)throw error}await omSaveLocalOnly();omCloudSnapshot=omClone(state)}
  omCloudReady=true;$('storageStatus').textContent='Connected to shared household storage. Changes sync across signed-in devices.';
  if(omCloudChannel)await supa.removeChannel(omCloudChannel);
  omCloudChannel=supa.channel('our-money-household-'+omHouseholdId)
