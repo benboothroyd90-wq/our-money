@@ -248,15 +248,29 @@ async function omApplyCloud(){
  try{state=fresh;await omSaveLocalOnly();omCloudSnapshot=omClone(state);render()}
  finally{omApplyingRemote=false}
 }
+function omShowImportPrompt(recordCount){
+ return new Promise(resolve=>{
+  const overlay=document.createElement('div');
+  overlay.id='omImportPrompt';
+  overlay.style.cssText='position:fixed;inset:0;z-index:10000;background:#1d241dcc;display:flex;align-items:center;justify-content:center;padding:18px;';
+  const panel=document.createElement('div');
+  panel.style.cssText='width:100%;max-width:430px;background:#fffaf4;color:#30291f;border-radius:20px;padding:22px;box-shadow:0 12px 48px #0005;';
+  panel.innerHTML='<div style="font-size:20px;font-weight:750;margin-bottom:10px">Back up and share your existing data</div><p style="line-height:1.5;margin:0 0 10px">We found '+recordCount+' existing financial records on this device and no financial records in the shared household yet.</p><p style="line-height:1.5;margin:0 0 16px">Before importing, Our Money will download a backup to this device. If you continue, your records will be copied to the shared household so Ben and Poppy can both access them. Your existing device data will be kept.</p><div id="omImportError" style="display:none;color:#a43d39;font-size:13px;margin-bottom:12px"></div><div style="display:flex;flex-direction:column;gap:9px"><button id="omImportYes" class="btn" style="padding:13px">Download backup and import</button><button id="omImportNo" class="btn secondary" style="padding:12px">Not now — keep data on this device</button></div>';
+  overlay.appendChild(panel);document.body.appendChild(overlay);
+  const yes=panel.querySelector('#omImportYes'),no=panel.querySelector('#omImportNo'),err=panel.querySelector('#omImportError');
+  no.addEventListener('click',()=>{overlay.remove();resolve(false)});
+  yes.addEventListener('click',()=>{overlay.remove();resolve(true)});
+ });
+}
 async function omInitialiseCloud(){
  const fresh=await omFetchCloud(),remoteCount=omStateRecordCount(fresh),localCount=omStateRecordCount(state);
  if(remoteCount>0&&localCount>0){omCloudReady=false;$('storageStatus').textContent='Both this device and the shared cloud contain records. No data has been overwritten; a safe merge needs review.';alert('Our Money found records both on this device and in the shared cloud. To protect your finances, it has not overwritten either copy. Please contact support before editing until we prepare a safe merge.');return}
  else if(remoteCount>0){state=fresh;await omSaveLocalOnly();omCloudSnapshot=omClone(state)}
  else if(localCount>0){
-  const backup=JSON.stringify({app:'Our Money',version:1,exportedAt:new Date().toISOString(),state},null,2);
-  const accept=confirm('Your existing device has '+localCount+' financial records, while the shared cloud is empty. Before importing, a backup will be downloaded. Upload these existing records to the shared household so both users can see them? Choose Cancel to leave them on this device for now.');
+  const accept=await omShowImportPrompt(localCount);
   if(accept){
-   const blob=new Blob([backup],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='our-money-pre-cloud-backup-'+iso(new Date())+'.json';a.click();URL.revokeObjectURL(url);
+   const backup=JSON.stringify({app:'Our Money',version:1,exportedAt:new Date().toISOString(),state},null,2);
+   const blob=new Blob([backup],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='our-money-pre-cloud-backup-'+iso(new Date())+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
    await omPushAllLocal();omCloudSnapshot=omClone(state)
   }else{omCloudReady=false;$('storageStatus').textContent='Signed in. Existing records remain on this device; cloud sharing is paused until they are imported.';return}
  }else{state=fresh;if(!(state.settings.categories||[]).length){state.settings.categories=[{id:'food',name:'Food & groceries',budget:0},{id:'travel',name:'Travel',budget:0},{id:'household',name:'Household',budget:0},{id:'personal',name:'Personal',budget:0},{id:'eating-out',name:'Eating out',budget:0},{id:'entertainment',name:'Entertainment',budget:0},{id:'other',name:'Other',budget:0}];omEnsureCategoryIds();const defaults=state.settings.categories.map(c=>({id:c.id,household_id:omHouseholdId,name:c.name,budget_amount:0}));const {error}=await window.omSupa.from('budget_categories').upsert(defaults,{onConflict:'id'});if(error)throw error}await omSaveLocalOnly();omCloudSnapshot=omClone(state)}
