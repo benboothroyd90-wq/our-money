@@ -57,8 +57,22 @@ body{font-size:14px}
 .brand-heart{color:#a65f42;font-size:1.12em;font-weight:500;display:inline-block;transform:rotate(-12deg);margin-left:2px}
 @media(max-width:480px){.formgrid{grid-template-columns:minmax(0,1fr)}.field{min-width:0}.field input,.field select,.field textarea{width:100%;max-width:100%;min-width:0}.modal{padding-left:16px;padding-right:16px}}
 </style>
-</head>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+#omAuthGate{position:fixed;inset:0;z-index:99999;background:#f8f7f1;display:flex;align-items:center;justify-content:center;padding:22px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#28352e}
+#omAuthGate .om-panel{width:100%;max-width:390px;background:#fff;border:1px solid #dce2da;border-radius:20px;padding:25px;box-shadow:0 12px 40px #26352e12}
+#omAuthGate h1{font-size:27px;margin:0 0 6px}#omAuthGate p{color:#68766d;font-size:14px}
+#omAuthGate label{display:block;font-size:13px;font-weight:650;margin:14px 0 5px}
+#omAuthGate input{width:100%;padding:13px;border:1px solid #ccd5cc;border-radius:10px;font:inherit;box-sizing:border-box}
+#omAuthGate button{width:100%;margin-top:16px;padding:13px;border:0;border-radius:10px;background:#496b55;color:white;font:inherit;font-weight:700}
+#omAuthMsg{white-space:pre-wrap;min-height:22px;font-size:13px;color:#526458;margin-top:12px}
+#omAuthSignout{position:fixed;z-index:9999;top:8px;right:8px;background:#e8eee8;color:#28352e;border:0;border-radius:9px;padding:7px 10px;font-size:12px}
+</style></head>
 <body>
+<div id="omAuthGate"><div class="om-panel"><h1>Our Money</h1><p>Sign in to access your household app.</p>
+<form id="omLoginForm"><label for="omEmail">Email address</label><input id="omEmail" type="email" autocomplete="username" required value="ben.boothroyd90@gmail.com"><label for="omPassword">Password</label><input id="omPassword" type="password" autocomplete="current-password" required><button id="omLoginButton" type="submit">Sign in</button></form>
+<button id="omForgot" type="button" style="background:#e8eee8;color:#28352e;margin-top:9px">Forgot password?</button><form id="omPasswordResetForm" style="display:none"><label for="omNewPassword">Choose a new password</label><input id="omNewPassword" type="password" autocomplete="new-password" minlength="8" required><button type="submit">Save new password</button></form><div id="omAuthMsg" role="status">Secure household sign-in</div></div></div>
+<button id="omAuthSignout" type="button" style="display:none">Sign out</button>
 <div class="app">
  <header class="top"><div><div class="brand-wrap"><div class="brand">Our Money <span class="brand-heart" aria-hidden="true">♡</span></div><svg class="header-sprig" viewBox="0 0 116 82" aria-hidden="true"><path d="M9 76C34 57 52 36 83 5" fill="none" stroke="#68764d" stroke-width="2.2" stroke-linecap="round"/><path d="M28 61C10 59 4 48 7 37C22 38 31 47 28 61Z" fill="#87956a"/><path d="M43 48C27 40 25 28 32 18C45 26 50 37 43 48Z" fill="#718257"/><path d="M56 35C49 19 54 8 66 3C73 18 69 29 56 35Z" fill="#a0a77c"/><path d="M61 31C75 31 85 23 85 11C70 10 62 18 61 31Z" fill="#7d8b5e"/><path d="M34 57C45 64 56 63 64 54C52 46 41 48 34 57Z" fill="#a0a77c"/><path d="M77 14C90 21 102 17 109 7C96 -1 84 2 77 14Z" fill="#87956a"/></svg><div class="sub">HOUSEHOLD FINANCES</div></div></div><button class="btn smallbtn" id="addQuick">＋ Add</button></header>
  <div class="period"><button id="prev" aria-label="Previous period">‹</button><select id="periodSelect" aria-label="Budget period"></select><button id="next" aria-label="Next period">›</button><button class="today" id="today">Today</button></div>
@@ -163,7 +177,116 @@ function renderInsights(p){let a=txFor(p).filter(flexibleTx),cats={},vendors={};
 function showSaveError(e){alert('We could not save your changes. Your data may not have been committed. Please try again and export a backup if the problem continues. Details: '+(e?.message||e))}
 function openDB(){return new Promise((resolve,reject)=>{let req=indexedDB.open(DB,1);req.onupgradeneeded=()=>req.result.createObjectStore(STORE);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
 function loadState(){return new Promise((resolve,reject)=>{let tx=db.transaction(STORE,'readonly'),r=tx.objectStore(STORE).get('main');r.onsuccess=()=>{if(r.result)state=r.result;state.settings=state.settings||{};state.settings.personalAllowances=state.settings.personalAllowances||{Ben:200,Poppy:200};if(!Array.isArray(state.settings.categories))state.settings.categories=[{id:'food',name:'Food & groceries',budget:0},{id:'travel',name:'Travel',budget:0},{id:'household',name:'Household',budget:0},{id:'personal',name:'Personal',budget:0},{id:'eating-out',name:'Eating out',budget:0},{id:'entertainment',name:'Entertainment',budget:0},{id:'other',name:'Other',budget:0}];resolve()};r.onerror=()=>reject(r.error)})}
-function saveState(){return new Promise((resolve,reject)=>{let tx=db.transaction(STORE,'readwrite');tx.objectStore(STORE).put(state,'main');tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error('Database transaction aborted'))})}
+
+let omHouseholdId=null,omCloudReady=false,omCloudBusy=false,omCloudSnapshot=null,omCloudChannel=null,omApplyingRemote=false;
+const omCollections={transactions:'transaction',bills:'bill',incomes:'income',oneoffs:'oneoff',debts:'debt',goals:'goal'};
+function omClone(v){return JSON.parse(JSON.stringify(v))}
+function omEnsureCategoryIds(){(state.settings.categories||[]).forEach(c=>{if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(c.id||'')))c.id=crypto.randomUUID()})}
+function omRecordObject(type,x){
+ const core={id:x.id,household_id:omHouseholdId,record_type:type,title:x.description||x.name||'',owner:x.owner||'Joint',amount:Number(x.amount??x.balance??x.target??0),currency:'GBP',category:x.category||null,effective_date:x.date||x.firstDate||null,due_date:type==='bill'?x.date||null:null,frequency:x.frequency||null,details:{...x}};
+ delete core.details.id;return core
+}
+function omRecordToObject(r){
+ const x={...(r.details||{}),id:r.id,owner:r.owner||'Joint'};
+ if(r.record_type==='transaction'){x.description=r.title;x.amount=Number(r.amount);if(r.effective_date)x.date=r.effective_date;if(r.category)x.category=r.category}
+ else if(r.record_type==='debt'){x.name=r.title;x.balance=Number(r.amount)}
+ else if(r.record_type==='goal'){x.name=r.title;x.target=Number(r.amount)}
+ else {x.name=r.title;x.amount=Number(r.amount);if(r.effective_date)x.date=r.effective_date}
+ if(r.frequency)x.frequency=r.frequency;
+ return x
+}
+function omStateRecordCount(st){return Object.values(omCollections).reduce((n,k)=>n+(Array.isArray(st[k])?st[k].length:0),0)}
+async function omSaveLocalOnly(){return new Promise((resolve,reject)=>{let tx=db.transaction(STORE,'readwrite');tx.objectStore(STORE).put(state,'main');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error('Local save failed'))})}
+async function omFetchCloud(){
+ const [rr,cc,ss]=await Promise.all([
+  window.omSupa.from('financial_records').select('*').eq('household_id',omHouseholdId),
+  window.omSupa.from('budget_categories').select('*').eq('household_id',omHouseholdId),
+  window.omSupa.from('household_settings').select('*').eq('household_id',omHouseholdId).single()
+ ]);
+ if(rr.error)throw rr.error;if(cc.error)throw cc.error;if(ss.error)throw ss.error;
+ const next={settings:{...(state.settings||{}),personalAllowances:{Ben:Number(ss.data.ben_allowance),Poppy:Number(ss.data.poppy_allowance)},categories:cc.data.map(c=>({id:c.id,name:c.name,budget:Number(c.budget_amount)}))},transactions:[],bills:[],incomes:[],oneoffs:[],debts:[],goals:[]};
+ rr.data.forEach(r=>{const key=Object.keys(omCollections).find(k=>omCollections[k]===r.record_type);if(key)next[key].push(omRecordToObject(r))});
+ return next
+}
+async function omPushAllLocal(){
+ omEnsureCategoryIds();
+ const rows=[];
+ for(const [key,type] of Object.entries(omCollections))for(const x of state[key]||[])rows.push(omRecordObject(type,x));
+ for(let i=0;i<rows.length;i+=100){const {error}=await window.omSupa.from('financial_records').upsert(rows.slice(i,i+100),{onConflict:'id'});if(error)throw error}
+ const cats=(state.settings.categories||[]).map(c=>({id:c.id,household_id:omHouseholdId,name:c.name,budget_amount:Number(c.budget)||0}));
+ if(cats.length){const {error}=await window.omSupa.from('budget_categories').upsert(cats,{onConflict:'id'});if(error)throw error}
+ const a=state.settings.personalAllowances||{Ben:200,Poppy:200};
+ const {error}=await window.omSupa.from('household_settings').update({ben_allowance:Number(a.Ben??200),poppy_allowance:Number(a.Poppy??200),currency:'GBP',updated_at:new Date().toISOString()}).eq('household_id',omHouseholdId);
+ if(error)throw error
+}
+async function omSyncChanges(){
+ if(!omCloudReady||omApplyingRemote||omCloudBusy)return;
+ omCloudBusy=true;
+ try{
+  const prev=omCloudSnapshot||{...state,transactions:[],bills:[],incomes:[],oneoffs:[],debts:[],goals:[]};
+  for(const [key,type] of Object.entries(omCollections)){
+   const before=new Map((prev[key]||[]).map(x=>[x.id,JSON.stringify(x)])),after=state[key]||[],changed=after.filter(x=>!before.has(x.id)||before.get(x.id)!==JSON.stringify(x));
+   const rows=changed.map(x=>omRecordObject(type,x));
+   for(let i=0;i<rows.length;i+=100){const {error}=await window.omSupa.from('financial_records').upsert(rows.slice(i,i+100),{onConflict:'id'});if(error)throw error}
+   const live=new Set(after.map(x=>x.id)),removed=(prev[key]||[]).filter(x=>!live.has(x.id)).map(x=>x.id);
+   if(removed.length){const {error}=await window.omSupa.from('financial_records').delete().eq('household_id',omHouseholdId).in('id',removed);if(error)throw error}
+  }
+  omEnsureCategoryIds();const oldCats=new Map((prev.settings?.categories||[]).map(c=>[c.id,JSON.stringify(c)])),cats=state.settings.categories||[];
+  const changedCats=cats.filter(c=>!oldCats.has(c.id)||oldCats.get(c.id)!==JSON.stringify(c)).map(c=>({id:c.id,household_id:omHouseholdId,name:c.name,budget_amount:Number(c.budget)||0}));
+  if(changedCats.length){const {error}=await window.omSupa.from('budget_categories').upsert(changedCats,{onConflict:'id'});if(error)throw error}
+  const currentCatIds=new Set(cats.map(c=>c.id)),removedCats=(prev.settings?.categories||[]).filter(c=>!currentCatIds.has(c.id)).map(c=>c.id);
+  if(removedCats.length){const {error}=await window.omSupa.from('budget_categories').delete().eq('household_id',omHouseholdId).in('id',removedCats);if(error)throw error}
+  const a=state.settings.personalAllowances||{Ben:200,Poppy:200},b=prev.settings?.personalAllowances||{};
+  if(Number(a.Ben??200)!==Number(b.Ben??200)||Number(a.Poppy??200)!==Number(b.Poppy??200)){
+   const {error}=await window.omSupa.from('household_settings').update({ben_allowance:Number(a.Ben??200),poppy_allowance:Number(a.Poppy??200),updated_at:new Date().toISOString()}).eq('household_id',omHouseholdId);if(error)throw error
+  }
+  omCloudSnapshot=omClone(state);
+ }finally{omCloudBusy=false}
+}
+async function omApplyCloud(){
+ const fresh=await omFetchCloud();omApplyingRemote=true;
+ try{state=fresh;await omSaveLocalOnly();omCloudSnapshot=omClone(state);render()}
+ finally{omApplyingRemote=false}
+}
+function omShowImportPrompt(recordCount){
+ return new Promise(resolve=>{
+  const overlay=document.createElement('div');
+  overlay.id='omImportPrompt';
+  overlay.style.cssText='position:fixed;inset:0;z-index:10000;background:#1d241dcc;display:flex;align-items:center;justify-content:center;padding:18px;';
+  const panel=document.createElement('div');
+  panel.style.cssText='width:100%;max-width:430px;background:#fffaf4;color:#30291f;border-radius:20px;padding:22px;box-shadow:0 12px 48px #0005;';
+  panel.innerHTML='<div style="font-size:20px;font-weight:750;margin-bottom:10px">Back up and share your existing data</div><p style="line-height:1.5;margin:0 0 10px">We found '+recordCount+' existing financial records on this device and no financial records in the shared household yet.</p><p style="line-height:1.5;margin:0 0 16px">Before importing, Our Money will download a backup to this device. If you continue, your records will be copied to the shared household so Ben and Poppy can both access them. Your existing device data will be kept.</p><div id="omImportError" style="display:none;color:#a43d39;font-size:13px;margin-bottom:12px"></div><div style="display:flex;flex-direction:column;gap:9px"><button id="omImportYes" class="btn" style="padding:13px">Download backup and import</button><button id="omImportNo" class="btn secondary" style="padding:12px">Not now — keep data on this device</button></div>';
+  overlay.appendChild(panel);document.body.appendChild(overlay);
+  const yes=panel.querySelector('#omImportYes'),no=panel.querySelector('#omImportNo'),err=panel.querySelector('#omImportError');
+  no.addEventListener('click',()=>{overlay.remove();resolve(false)});
+  yes.addEventListener('click',()=>{overlay.remove();resolve(true)});
+ });
+}
+async function omInitialiseCloud(){
+ const fresh=await omFetchCloud(),remoteCount=omStateRecordCount(fresh),localCount=omStateRecordCount(state);
+ if(remoteCount>0&&localCount>0){omCloudReady=false;$('storageStatus').textContent='Both this device and the shared cloud contain records. No data has been overwritten; a safe merge needs review.';alert('Our Money found records both on this device and in the shared cloud. To protect your finances, it has not overwritten either copy. Please contact support before editing until we prepare a safe merge.');return}
+ else if(remoteCount>0){state=fresh;await omSaveLocalOnly();omCloudSnapshot=omClone(state)}
+ else if(localCount>0){
+  const accept=await omShowImportPrompt(localCount);
+  if(accept){
+   const backup=JSON.stringify({app:'Our Money',version:1,exportedAt:new Date().toISOString(),state},null,2);
+   const blob=new Blob([backup],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='our-money-pre-cloud-backup-'+iso(new Date())+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
+   await omPushAllLocal();omCloudSnapshot=omClone(state)
+  }else{omCloudReady=false;$('storageStatus').textContent='Signed in. Existing records remain on this device; cloud sharing is paused until they are imported.';return}
+ }else{state=fresh;if(!(state.settings.categories||[]).length){state.settings.categories=[{id:'food',name:'Food & groceries',budget:0},{id:'travel',name:'Travel',budget:0},{id:'household',name:'Household',budget:0},{id:'personal',name:'Personal',budget:0},{id:'eating-out',name:'Eating out',budget:0},{id:'entertainment',name:'Entertainment',budget:0},{id:'other',name:'Other',budget:0}];omEnsureCategoryIds();const defaults=state.settings.categories.map(c=>({id:c.id,household_id:omHouseholdId,name:c.name,budget_amount:0}));const {error}=await window.omSupa.from('budget_categories').upsert(defaults,{onConflict:'id'});if(error)throw error}await omSaveLocalOnly();omCloudSnapshot=omClone(state)}
+ omCloudReady=true;$('storageStatus').textContent='Connected to shared household storage. Changes sync across signed-in devices.';
+ if(omCloudChannel)await window.omSupa.removeChannel(omCloudChannel);
+ omCloudChannel=window.omSupa.channel('our-money-household-'+omHouseholdId)
+  .on('postgres_changes',{event:'*',schema:'public',table:'financial_records',filter:'household_id=eq.'+omHouseholdId},()=>omApplyCloud().catch(e=>console.error('Cloud refresh failed',e)))
+  .on('postgres_changes',{event:'*',schema:'public',table:'budget_categories',filter:'household_id=eq.'+omHouseholdId},()=>omApplyCloud().catch(e=>console.error('Cloud refresh failed',e)))
+  .on('postgres_changes',{event:'*',schema:'public',table:'household_settings',filter:'household_id=eq.'+omHouseholdId},()=>omApplyCloud().catch(e=>console.error('Cloud refresh failed',e)))
+  .subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')$('storageStatus').textContent='Cloud data is saved, but live updates are reconnecting. Refresh the page if another device’s changes do not appear.'});
+}
+
+async function saveState(){
+ await omSaveLocalOnly();
+ if(omCloudReady){try{await omSyncChanges()}catch(e){$('storageStatus').textContent='Saved on this device, but cloud sync failed: '+(e.message||e);throw e}}
+}
 function setView(v){activeView=v;document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id===v));document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===v));window.scrollTo(0,0)}
 document.addEventListener('click',e=>{let v=e.target.closest('[data-view]');if(v)setView(v.dataset.view);let go=e.target.closest('[data-go]');if(go)setView(go.dataset.go);let ed=e.target.closest('[data-edit]');if(ed){let arr=ed.dataset.edit==='transaction'?'transactions':ed.dataset.edit==='bill'?'bills':ed.dataset.edit==='income'?'incomes':ed.dataset.edit==='oneoff'?'oneoffs':ed.dataset.edit==='debt'?'debts':'goals';openModal(ed.dataset.edit,state[arr].find(x=>x.id===ed.dataset.id))}let del=e.target.closest('[data-delete]');if(del)removeItem(del.dataset.delete,del.dataset.id,del.dataset.label);let paid=e.target.closest('[data-paid]');if(paid){let x=state.oneoffs.find(x=>x.id===paid.dataset.paid);x.paid=!x.paid;saveState().then(render).catch(showSaveError)}let catDel=e.target.closest('[data-cat-delete]');if(catDel){let c=state.settings.categories.find(x=>x.id===catDel.dataset.catDelete);if(c&&confirm(`Delete ${c.name}? Existing transactions in this category will be moved to Other.`)){state.transactions.forEach(t=>{if(t.category===c.name)t.category='Other'});state.settings.categories=state.settings.categories.filter(x=>x.id!==c.id);saveState().then(render).catch(showSaveError)}}let corr=e.target.closest('[data-correct]');if(corr){let d=state.debts.find(x=>x.id===corr.dataset.correct),val=$(('correction-'+d.id)).value;if(val===''||Number(val)<0){alert('Enter a valid confirmed balance.');return}if(confirm(`Set ${d.name} balance to ${money(val)} for this prototype's current debt record?`)){d.balance=Number(val);saveState().then(()=>{render();alert('Debt balance correction saved.')}).catch(showSaveError)}}});
 $('nav').addEventListener('click',()=>{});$('prev').onclick=()=>{selected=new Date(selected.getFullYear(),selected.getMonth()-1,1);render()};$('next').onclick=()=>{selected=new Date(selected.getFullYear(),selected.getMonth()+1,1);render()};$('today').onclick=()=>{let p=periodFor(new Date());selected=new Date(p.start.getFullYear(),p.start.getMonth(),1);render()};$('periodSelect').onchange=e=>{let d=parse(e.target.value);selected=new Date(d.getFullYear(),d.getMonth(),1);render()};
@@ -173,6 +296,71 @@ $('savingCalc')?.addEventListener('input',e=>{$('annualSaving').textContent=mone
 $('exportData').onclick=()=>{let blob=new Blob([JSON.stringify({app:'Our Money',version:1,exportedAt:new Date().toISOString(),state},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='our-money-backup-'+iso(new Date())+'.json';a.click();URL.revokeObjectURL(url)};
 $('importData').onclick=()=>$('importFile').click();$('importFile').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let data=JSON.parse(await f.text());if(!data.state||!Array.isArray(data.state.transactions))throw Error('This does not look like an Our Money backup.');if(confirm('Replace the current app data with this backup?')){state=data.state;await saveState();render();alert('Backup imported successfully.')}}catch(err){alert('Import failed: '+err.message)}e.target.value=''};
 $('resetData').onclick=()=>{if(confirm('Delete ALL Our Money data from this browser? Export a backup first if you need it.')){state={settings:{weeklyAllowance:300,categories:[{id:'food',name:'Food & groceries',budget:0},{id:'travel',name:'Travel',budget:0},{id:'household',name:'Household',budget:0},{id:'personal',name:'Personal',budget:0},{id:'eating-out',name:'Eating out',budget:0},{id:'entertainment',name:'Entertainment',budget:0},{id:'other',name:'Other',budget:0}]},transactions:[],bills:[],incomes:[],oneoffs:[],debts:[],goals:[]};saveState().then(()=>{render();alert('App data deleted.')}).catch(showSaveError)}};
-(async()=>{try{db=await openDB();await loadState();$('storageStatus').textContent='IndexedDB is available. Changes are written in a database transaction before success is shown. Data stays in this browser on this device; export backups regularly.';render()}catch(e){$('storageStatus').textContent='Browser database unavailable. This app cannot safely save data in this browser. Try opening the HTML file in Safari or Chrome rather than an embedded preview.';alert('Our Money could not open browser storage. Do not enter financial data in this session. '+e.message)}})();
+window.omStartApp=async function(){if(window.omAppStarted)return;window.omAppStarted=true;try{db=await openDB();await loadState();$('storageStatus').textContent='Browser storage is ready. Your current device data is loaded.';render()}catch(e){window.omAppStarted=false;$('storageStatus').textContent='Browser database unavailable. This app cannot safely save data in this browser.';alert('Our Money could not open browser storage. Do not enter financial data in this session. '+e.message)}};
 </script>
+<script>
+(()=>{
+const supa=window.supabase.createClient('https://mxgyxiuiiprmodztktnz.supabase.co','sb_publishable_26_JIrAHjMurwpd-C-CxEg_neM6KCSy',{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+const gate=document.getElementById('omAuthGate'),msg=document.getElementById('omAuthMsg'),form=document.getElementById('omLoginForm'),btn=document.getElementById('omLoginButton'),signout=document.getElementById('omAuthSignout');
+window.omSupa=supa;
+let authorizedUserId=null, verifying=false;
+const say=t=>msg.textContent=t;
+async function verify(session){
+ if(!session?.user)return;
+ if(verifying)return;
+ verifying=true;say('Checking household access…');
+ try{
+  const {data:members,error}=await supa.from('household_members').select('household_id,role').eq('user_id',session.user.id);
+  if(error)throw error;
+  if(!members?.length){authorizedUserId=null;say('This account is not linked to an Our Money household.');return}
+  const {data:home,error:homeError}=await supa.from('households').select('name').eq('id',members[0].household_id).single();
+  if(homeError)throw homeError;
+  authorizedUserId=session.user.id;
+  if(!window.omAppStarted)await window.omStartApp();
+  if(window.omAppStarted){omHouseholdId=members[0].household_id;await omInitialiseCloud();if(!omCloudReady){gate.style.display='flex';say('Your sign-in worked, but shared financial data did not load. Please do not add or edit records yet.');return}gate.style.display='none';signout.style.display='block';say('Signed in to '+home.name+'. '+omStateRecordCount(state)+' shared records loaded.')}
+ }catch(err){authorizedUserId=null;say('Household access check failed: '+(err.message||err))}
+ finally{verifying=false}
+}
+form.addEventListener('submit',async e=>{
+ e.preventDefault();btn.disabled=true;say('Signing in securely…');
+ try{const {data,error}=await supa.auth.signInWithPassword({email:document.getElementById('omEmail').value.trim(),password:document.getElementById('omPassword').value});if(error)throw error;await verify(data.session)}
+ catch(err){say('Sign-in failed: '+(err.message||err))}
+ finally{btn.disabled=false}
+});
+document.getElementById('omForgot').addEventListener('click',async()=>{
+ const email=document.getElementById('omEmail').value.trim();if(!email){say('Enter your email address first.');return}
+ say('Requesting password reset…');const {error}=await supa.auth.resetPasswordForEmail(email,{redirectTo:'https://benboothroyd90-wq.github.io/our-money/?flow=recovery'});
+ say(error?'Reset request failed: '+error.message:'If the address is registered, a password reset email will arrive.')
+});
+signout.addEventListener('click',async()=>{
+ signout.disabled=true;const {error}=await supa.auth.signOut();signout.disabled=false;
+ if(error){say('Sign-out failed: '+error.message);return}
+ authorizedUserId=null;signout.style.display='none';gate.style.display='flex';say('Signed out.')
+});
+let passwordRecovery=/(?:[?&]flow=recovery\\b|type=recovery)/.test(location.search+location.hash);
+const resetForm=document.getElementById('omPasswordResetForm');
+if(passwordRecovery){form.style.display='none';document.getElementById('omForgot').style.display='none';resetForm.style.display='block';gate.style.display='flex';say('Choose a new password to finish resetting your account.')}
+supa.auth.onAuthStateChange((event,session)=>{
+ if(event==='PASSWORD_RECOVERY'){
+  passwordRecovery=true;form.style.display='none';document.getElementById('omForgot').style.display='none';
+  resetForm.style.display='block';gate.style.display='flex';say('Choose a new password to finish resetting your account.');
+ }else if(event==='SIGNED_OUT'){authorizedUserId=null;signout.style.display='none';gate.style.display='flex';say('Please sign in to continue.')}
+ else if((event==='SIGNED_IN'||event==='TOKEN_REFRESHED')&&session&&!passwordRecovery){setTimeout(()=>verify(session),0)}
+});
+resetForm.addEventListener('submit',async e=>{
+ e.preventDefault();const password=document.getElementById('omNewPassword').value;
+ if(password.length<8){say('Please use at least 8 characters.');return}
+ const submit=resetForm.querySelector('button');submit.disabled=true;say('Saving your new password…');
+ try{const {error}=await supa.auth.updateUser({password});if(error)throw error;
+  passwordRecovery=false;history.replaceState({},document.title,location.pathname);resetForm.style.display='none';form.style.display='block';document.getElementById('omForgot').style.display='block';
+  document.getElementById('omPassword').value=password;say('Password updated. Opening your household…');
+  const {data:{session}}=await supa.auth.getSession();await verify(session);
+ }catch(err){say('Could not update password: '+(err.message||err))}
+ finally{submit.disabled=false}
+});
+supa.auth.getSession().then(({data,error})=>{
+ if(error){say('Could not check sign-in: '+error.message);return}
+ if(data.session&&!passwordRecovery)verify(data.session);else if(!data.session&&!passwordRecovery)say('Please sign in with your Our Money account.')
+});
+})();</script>
 </body></html>
