@@ -337,7 +337,7 @@ signout.addEventListener('click',async()=>{
  if(error){say('Sign-out failed: '+error.message);return}
  authorizedUserId=null;signout.style.display='none';gate.style.display='flex';say('Signed out.')
 });
-let passwordRecovery=/(?:[?&]flow=recovery\\b|type=recovery)/.test(location.search+location.hash);
+let passwordRecovery=/(?:[?&]flow=recovery\b|type=recovery)/.test(location.search+location.hash);
 const resetForm=document.getElementById('omPasswordResetForm');
 if(passwordRecovery){form.style.display='none';document.getElementById('omForgot').style.display='none';resetForm.style.display='block';gate.style.display='flex';say('Choose a new password to finish resetting your account.')}
 supa.auth.onAuthStateChange((event,session)=>{
