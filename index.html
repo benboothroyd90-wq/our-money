@@ -187,16 +187,53 @@ $('savingCalc')?.addEventListener('input',e=>{$('annualSaving').textContent=mone
 $('exportData').onclick=()=>{let blob=new Blob([JSON.stringify({app:'Our Money',version:1,exportedAt:new Date().toISOString(),state},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='our-money-backup-'+iso(new Date())+'.json';a.click();URL.revokeObjectURL(url)};
 $('importData').onclick=()=>$('importFile').click();$('importFile').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let data=JSON.parse(await f.text());if(!data.state||!Array.isArray(data.state.transactions))throw Error('This does not look like an Our Money backup.');if(confirm('Replace the current app data with this backup?')){state=data.state;await saveState();render();alert('Backup imported successfully.')}}catch(err){alert('Import failed: '+err.message)}e.target.value=''};
 $('resetData').onclick=()=>{if(confirm('Delete ALL Our Money data from this browser? Export a backup first if you need it.')){state={settings:{weeklyAllowance:300,categories:[{id:'food',name:'Food & groceries',budget:0},{id:'travel',name:'Travel',budget:0},{id:'household',name:'Household',budget:0},{id:'personal',name:'Personal',budget:0},{id:'eating-out',name:'Eating out',budget:0},{id:'entertainment',name:'Entertainment',budget:0},{id:'other',name:'Other',budget:0}]},transactions:[],bills:[],incomes:[],oneoffs:[],debts:[],goals:[]};saveState().then(()=>{render();alert('App data deleted.')}).catch(showSaveError)}};
-(async()=>{try{db=await openDB();await loadState();$('storageStatus').textContent='IndexedDB is available. Changes are written in a database transaction before success is shown. Data stays in this browser on this device; export backups regularly.';render()}catch(e){$('storageStatus').textContent='Browser database unavailable. This app cannot safely save data in this browser. Try opening the HTML file in Safari or Chrome rather than an embedded preview.';alert('Our Money could not open browser storage. Do not enter financial data in this session. '+e.message)}})();
+window.omStartApp=async function(){if(window.omAppStarted)return;window.omAppStarted=true;try{db=await openDB();await loadState();$('storageStatus').textContent='Browser storage is ready. Your current device data is loaded.';render()}catch(e){window.omAppStarted=false;$('storageStatus').textContent='Browser database unavailable. This app cannot safely save data in this browser.';alert('Our Money could not open browser storage. Do not enter financial data in this session. '+e.message)}};
 </script>
 <script>
-(()=>{const supa=window.supabase.createClient('https://mxgyxiuiiprmodztktnz.supabase.co','sb_publishable_26_JIrAHjMurwpd-C-CxEg_neM6KCSy',{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
-const gate=document.getElementById('omAuthGate'),msg=document.getElementById('omAuthMsg'),form=document.getElementById('omLoginForm'),btn=document.getElementById('omLoginButton'),signout=document.getElementById('omAuthSignout');const say=t=>msg.textContent=t;
-async function verify(session){if(!session?.user)return;say('Checking household access…');const {data:members,error}=await supa.from('household_members').select('household_id,role').eq('user_id',session.user.id);if(error){say('Signed in, but household access failed: '+error.message);return}if(!members?.length){say('This account is not linked to an Our Money household.');return}const {error:homeError}=await supa.from('households').select('name').eq('id',members[0].household_id).single();if(homeError){say('Household check failed: '+homeError.message);return}gate.style.display='none';signout.style.display='block'}
-form.addEventListener('submit',async e=>{e.preventDefault();btn.disabled=true;say('Signing in securely…');try{const {data,error}=await supa.auth.signInWithPassword({email:document.getElementById('omEmail').value.trim(),password:document.getElementById('omPassword').value});if(error)throw error;await verify(data.session)}catch(err){say('Sign-in failed: '+(err.message||err))}finally{btn.disabled=false}});
-document.getElementById('omForgot').addEventListener('click',async()=>{const email=document.getElementById('omEmail').value.trim();if(!email){say('Enter your email address first.');return}say('Requesting password reset…');const {error}=await supa.auth.resetPasswordForEmail(email,{redirectTo:'https://benboothroyd90-wq.github.io/our-money/auth-test.html'});say(error?'Reset request failed: '+error.message:'If the address is registered, a password reset email will arrive.')});
-signout.addEventListener('click',async()=>{await supa.auth.signOut();signout.style.display='none';gate.style.display='flex';say('Signed out.')});
-supa.auth.getSession().then(({data,error})=>{if(error){say(error.message);return}if(data.session)verify(data.session);else say('Please sign in with your Our Money account.')});
-})();
-</script>
+(()=>{
+const supa=window.supabase.createClient('https://mxgyxiuiiprmodztktnz.supabase.co','sb_publishable_26_JIrAHjMurwpd-C-CxEg_neM6KCSy',{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+const gate=document.getElementById('omAuthGate'),msg=document.getElementById('omAuthMsg'),form=document.getElementById('omLoginForm'),btn=document.getElementById('omLoginButton'),signout=document.getElementById('omAuthSignout');
+let authorizedUserId=null, verifying=false;
+const say=t=>msg.textContent=t;
+async function verify(session){
+ if(!session?.user)return;
+ if(verifying)return;
+ verifying=true;say('Checking household access…');
+ try{
+  const {data:members,error}=await supa.from('household_members').select('household_id,role').eq('user_id',session.user.id);
+  if(error)throw error;
+  if(!members?.length){authorizedUserId=null;say('This account is not linked to an Our Money household.');return}
+  const {data:home,error:homeError}=await supa.from('households').select('name').eq('id',members[0].household_id).single();
+  if(homeError)throw homeError;
+  authorizedUserId=session.user.id;
+  if(!window.omAppStarted)await window.omStartApp();
+  if(window.omAppStarted){gate.style.display='none';signout.style.display='block';say('Signed in to '+home.name+'.')}
+ }catch(err){authorizedUserId=null;say('Household access check failed: '+(err.message||err))}
+ finally{verifying=false}
+}
+form.addEventListener('submit',async e=>{
+ e.preventDefault();btn.disabled=true;say('Signing in securely…');
+ try{const {data,error}=await supa.auth.signInWithPassword({email:document.getElementById('omEmail').value.trim(),password:document.getElementById('omPassword').value});if(error)throw error;await verify(data.session)}
+ catch(err){say('Sign-in failed: '+(err.message||err))}
+ finally{btn.disabled=false}
+});
+document.getElementById('omForgot').addEventListener('click',async()=>{
+ const email=document.getElementById('omEmail').value.trim();if(!email){say('Enter your email address first.');return}
+ say('Requesting password reset…');const {error}=await supa.auth.resetPasswordForEmail(email,{redirectTo:'https://benboothroyd90-wq.github.io/our-money/login-preview.html'});
+ say(error?'Reset request failed: '+error.message:'If the address is registered, a password reset email will arrive.')
+});
+signout.addEventListener('click',async()=>{
+ signout.disabled=true;const {error}=await supa.auth.signOut();signout.disabled=false;
+ if(error){say('Sign-out failed: '+error.message);return}
+ authorizedUserId=null;signout.style.display='none';gate.style.display='flex';say('Signed out.')
+});
+supa.auth.onAuthStateChange((event,session)=>{
+ if(event==='SIGNED_OUT'){authorizedUserId=null;signout.style.display='none';gate.style.display='flex';say('Please sign in to continue.')}
+ else if(event==='SIGNED_IN'||event==='TOKEN_REFRESHED'){if(session)setTimeout(()=>verify(session),0)}
+});
+supa.auth.getSession().then(({data,error})=>{
+ if(error){say('Could not check sign-in: '+error.message);return}
+ if(data.session)verify(data.session);else say('Please sign in with your Our Money account.')
+});
+})();</script>
 </body></html>
