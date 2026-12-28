@@ -178,7 +178,7 @@ function showSaveError(e){alert('We could not save your changes. Your data may n
 function openDB(){return new Promise((resolve,reject)=>{let req=indexedDB.open(DB,1);req.onupgradeneeded=()=>req.result.createObjectStore(STORE);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
 function loadState(){return new Promise((resolve,reject)=>{let tx=db.transaction(STORE,'readonly'),r=tx.objectStore(STORE).get('main');r.onsuccess=()=>{if(r.result)state=r.result;state.settings=state.settings||{};state.settings.personalAllowances=state.settings.personalAllowances||{Ben:200,Poppy:200};if(!Array.isArray(state.settings.categories))state.settings.categories=[{id:'food',name:'Food & groceries',budget:0},{id:'travel',name:'Travel',budget:0},{id:'household',name:'Household',budget:0},{id:'personal',name:'Personal',budget:0},{id:'eating-out',name:'Eating out',budget:0},{id:'entertainment',name:'Entertainment',budget:0},{id:'other',name:'Other',budget:0}];resolve()};r.onerror=()=>reject(r.error)})}
 
-let omHouseholdId=null,omCloudReady=false,omCloudBusy=false,omCloudSnapshot=null,omCloudChannel=null,omApplyingRemote=false;
+let omHouseholdId=null,omCloudReady=false,omCloudBusy=false,omCloudQueued=false,omCloudRefreshPending=false,omCloudSnapshot=null,omCloudChannel=null,omApplyingRemote=false;
 const omCollections={transactions:'transaction',bills:'bill',incomes:'income',oneoffs:'oneoff',debts:'debt',goals:'goal'};
 function omClone(v){return JSON.parse(JSON.stringify(v))}
 function omEnsureCategoryIds(){(state.settings.categories||[]).forEach(c=>{if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(c.id||'')))c.id=crypto.randomUUID()})}
@@ -220,30 +220,38 @@ async function omPushAllLocal(){
  if(error)throw error
 }
 async function omSyncChanges(){
- if(!omCloudReady||omApplyingRemote||omCloudBusy)return;
+ if(!omCloudReady||omApplyingRemote)return;
+ if(omCloudBusy){omCloudQueued=true;return}
+ omEnsureCategoryIds();
  omCloudBusy=true;
+ const target=omClone(state);
  try{
-  const prev=omCloudSnapshot||{...state,transactions:[],bills:[],incomes:[],oneoffs:[],debts:[],goals:[]};
+  const prev=omCloudSnapshot||{...target,transactions:[],bills:[],incomes:[],oneoffs:[],debts:[],goals:[]};
   for(const [key,type] of Object.entries(omCollections)){
-   const before=new Map((prev[key]||[]).map(x=>[x.id,JSON.stringify(x)])),after=state[key]||[],changed=after.filter(x=>!before.has(x.id)||before.get(x.id)!==JSON.stringify(x));
+   const before=new Map((prev[key]||[]).map(x=>[x.id,JSON.stringify(x)])),after=target[key]||[],changed=after.filter(x=>!before.has(x.id)||before.get(x.id)!==JSON.stringify(x));
    const rows=changed.map(x=>omRecordObject(type,x));
    for(let i=0;i<rows.length;i+=100){const {error}=await window.omSupa.from('financial_records').upsert(rows.slice(i,i+100),{onConflict:'id'});if(error)throw error}
    const live=new Set(after.map(x=>x.id)),removed=(prev[key]||[]).filter(x=>!live.has(x.id)).map(x=>x.id);
    if(removed.length){const {error}=await window.omSupa.from('financial_records').delete().eq('household_id',omHouseholdId).in('id',removed);if(error)throw error}
   }
-  omEnsureCategoryIds();const oldCats=new Map((prev.settings?.categories||[]).map(c=>[c.id,JSON.stringify(c)])),cats=state.settings.categories||[];
+  const oldCats=new Map((prev.settings?.categories||[]).map(c=>[c.id,JSON.stringify(c)])),cats=target.settings.categories||[];
   const changedCats=cats.filter(c=>!oldCats.has(c.id)||oldCats.get(c.id)!==JSON.stringify(c)).map(c=>({id:c.id,household_id:omHouseholdId,name:c.name,budget_amount:Number(c.budget)||0}));
   if(changedCats.length){const {error}=await window.omSupa.from('budget_categories').upsert(changedCats,{onConflict:'id'});if(error)throw error}
   const currentCatIds=new Set(cats.map(c=>c.id)),removedCats=(prev.settings?.categories||[]).filter(c=>!currentCatIds.has(c.id)).map(c=>c.id);
   if(removedCats.length){const {error}=await window.omSupa.from('budget_categories').delete().eq('household_id',omHouseholdId).in('id',removedCats);if(error)throw error}
-  const a=state.settings.personalAllowances||{Ben:200,Poppy:200},b=prev.settings?.personalAllowances||{};
+  const a=target.settings.personalAllowances||{Ben:200,Poppy:200},b=prev.settings?.personalAllowances||{};
   if(Number(a.Ben??200)!==Number(b.Ben??200)||Number(a.Poppy??200)!==Number(b.Poppy??200)){
    const {error}=await window.omSupa.from('household_settings').update({ben_allowance:Number(a.Ben??200),poppy_allowance:Number(a.Poppy??200),updated_at:new Date().toISOString()}).eq('household_id',omHouseholdId);if(error)throw error
   }
-  omCloudSnapshot=omClone(state);
- }finally{omCloudBusy=false}
+  omCloudSnapshot=target;
+ }finally{
+  omCloudBusy=false;
+  if(omCloudQueued){omCloudQueued=false;await omSyncChanges()}
+  else if(omCloudRefreshPending){omCloudRefreshPending=false;await omApplyCloud()}
+ }
 }
 async function omApplyCloud(){
+ if(omCloudBusy){omCloudRefreshPending=true;return}
  const fresh=await omFetchCloud();omApplyingRemote=true;
  try{state=fresh;await omSaveLocalOnly();omCloudSnapshot=omClone(state);render()}
  finally{omApplyingRemote=false}
