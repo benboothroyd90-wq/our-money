@@ -158,7 +158,7 @@ function weeklyData(p,todayOverride=null){
   const completed=i<active,isCurrent=!before&&!after&&i===active,spent=actual[i]/100,raw=allocations[i];
   // Keep the current week's full adjusted budget and full actual spend visible.
   // Its remaining amount is budget minus all spend in that week; earlier spend is not subtracted again.
-  const available=raw,applySpend=spent,remaining=(available/100)-spent;
+  const available=raw,applySpend=spent,remaining=completed?0:(available/100)-spent;
   return {w,days:remainingDays[i],original:base[i]/100,carryIn:(raw-base[i])/100,totalAvailable:Math.max(0,available)/100,rawAvailable:available/100,actual:spent,spendToApply:applySpend,remaining,pct:available>0?applySpend/(available/100)*100:(applySpend>0?100:0),isCurrent,completed,overspendRemaining:Math.max(0,-remaining)};
  });
 }
