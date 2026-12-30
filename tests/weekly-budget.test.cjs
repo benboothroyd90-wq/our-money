@@ -144,7 +144,7 @@ test('real app week builder creates consecutive Friday-to-Thursday weeks for the
 
 test('December household-shaped five-week fixture reconciles budget, spending and remaining',()=>{
  const app=fs.readFileSync('test-insights/index.html','utf8');
- const a=app.indexOf('function weeksFor('),b=app.indexOf('\\nfunction frequencyDates',a);
+ const a=app.indexOf('function weeksFor('),b=app.indexOf('function frequencyDates',a);
  const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
  const weeks=new Function('addDays',app.slice(a,b)+';return weeksFor;')(addDays)({
   start:new Date('2026-12-18T00:00:00'),end:new Date('2027-01-19T00:00:00')
