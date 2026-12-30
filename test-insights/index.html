@@ -145,9 +145,10 @@ function weeklyData(p,todayOverride=null){
  const active=before?-1:after?weeks.length:current;
  const remainingDays=days.map((d,i)=>i<active?0:(i===active&&!before&&!after?Math.max(0,Math.round((weeks[i].end-today)/86400000)+1):d));
  const allocations=base.slice();
- // Replay completed weeks in order; the current week is weighted only by days still remaining.
+ // Replay completed-week variance across every later week, including the current week.
+ // Use each target week's full day count so carry-over is a fair full-week allocation.
  for(let i=0;i<active;i++){
-  const variance=allocations[i]-actual[i],targets=days.map((d,j)=>j>i?(after?d:remainingDays[j]):0),weight=targets.reduce((x,y)=>x+y,0);
+  const variance=allocations[i]-actual[i],targets=days.map((d,j)=>j>i?d:0),weight=targets.reduce((x,y)=>x+y,0);
   if(!weight)continue;let left=variance;const eligible=targets.map((d,j)=>({d,j})).filter(x=>x.d>0);
   eligible.forEach((x,k)=>{const share=k===eligible.length-1?left:Math.round(variance*x.d/weight);allocations[x.j]+=share;left-=share});
  }
