@@ -213,3 +213,8 @@ test('Thursday transaction is included in the correct weekly actual spend',()=>{
  assert.equal(Math.round(rows[2].actual*100),7000);
 });
 
+test('current week exposes full week length separately from remaining days',()=>{
+ const rows=makeEngine({budget:300})(period,new Date('2026-12-29T12:00:00'));
+ assert.equal(rows[1].weekDays,7);
+ assert.equal(rows[1].days,3);
+});
