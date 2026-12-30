@@ -13,7 +13,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Check inline JavaScript syntax
+      - name: Check inline JavaScript syntax in live and test apps
         run: |
           python3 - <<'PY'
           from html.parser import HTMLParser
@@ -39,16 +39,18 @@ jobs:
                           self.parts.append("".join(self.current))
                       self.in_script = False
                       self.external = False
-          parser = Scripts()
-          parser.feed(Path("index.html").read_text(encoding="utf-8"))
-          scripts = [s for s in parser.parts if s.strip()]
-          if not scripts:
-              raise SystemExit("No inline JavaScript found")
-          for i, script in enumerate(scripts, 1):
-              Path(f"/tmp/our-money-{i}.js").write_text(script, encoding="utf-8")
-          print(f"Extracted {len(scripts)} inline script(s)")
+          for page in ("index.html", "test-insights/index.html"):
+              parser = Scripts()
+              parser.feed(Path(page).read_text(encoding="utf-8"))
+              scripts = [s for s in parser.parts if s.strip()]
+              if not scripts:
+                  raise SystemExit(f"No inline JavaScript found in {page}")
+              for i, script in enumerate(scripts, 1):
+                  target = Path(f"/tmp/{page.replace('/', '-')}-{i}.js")
+                  target.write_text(script, encoding="utf-8")
+                  print(f"Extracted {target}")
           PY
-          for file in /tmp/our-money-*.js; do
+          for file in /tmp/index.html-*.js /tmp/test-insights-index.html-*.js; do
             echo "Checking $file"
             node --check "$file"
           done
