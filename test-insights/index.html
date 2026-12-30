@@ -137,12 +137,11 @@ function weeklyData(p){
  const weeks=weeksFor(p),tx=txFor(p).filter(flexibleTx),budget=periodBudget(p),days=weeks.map(w=>Math.round((w.end-w.start)/86400000)+1),periodDays=days.reduce((a,b)=>a+b,0);
  const cents=Math.round(budget.flexible*100),base=[];let assigned=0;
  days.forEach((d,i)=>{const n=i===days.length-1?cents-assigned:Math.round(cents*d/periodDays);base.push(n);assigned+=n});
- // Planned one-offs reserve capacity in their week; the same amount is funded by proportional cuts to every other week.
  dueItems(state.oneoffs,p).forEach(one=>{const idx=weeks.findIndex(w=>one.dueDate>=w.start&&one.dueDate<=w.end);if(idx<0)return;const amount=Math.round(Number(one.amount||0)*100),others=days.map((d,i)=>i===idx?0:d),weight=others.reduce((a,b)=>a+b,0);base[idx]+=amount;if(!weight)return;let left=amount;const eligible=others.map((d,i)=>({i,d})).filter(x=>x.d>0);eligible.forEach((x,j)=>{const cut=j===eligible.length-1?left:Math.round(amount*x.d/weight);base[x.i]-=cut;left-=cut})});
- const actual=weeks.map(w=>Math.round(tx.filter(t=>{const d=parse(t.date);return d>=w.start&&d<=w.end}).reduce((s,t)=>s+Number(t.amount||0),0)*100));
+ const txByWeek=weeks.map(w=>tx.filter(t=>{const d=parse(t.date);return d>=w.start&&d<=w.end}));
+ const actual=txByWeek.map(a=>Math.round(a.reduce((s,t)=>s+Number(t.amount||0),0)*100));
  const today=new Date();today.setHours(0,0,0,0);
  const current=weeks.findIndex(w=>today>=w.start&&today<=w.end),beforePeriod=today<p.start,afterPeriod=today>p.end;
- // Historical periods are replayed sequentially so each week's carry-in is visible and past budgets remain immutable.
  if(afterPeriod){
   let carry=0;
   return weeks.map((w,i)=>{const available=base[i]+carry,spent=actual[i],remaining=available-spent,carryIn=carry;carry=remaining;return {w,days:days[i],original:base[i]/100,carryIn:carryIn/100,totalAvailable:available/100,actual:spent/100,remaining:remaining/100,pct:available>0?spent/available*100:(spent>0?100:0),isCurrent:false,completed:true,overspendRemaining:Math.max(0,-remaining)/100}});
@@ -150,11 +149,17 @@ function weeklyData(p){
  const active=beforePeriod?0:Math.max(0,current);
  let carry=0;
  for(let i=0;i<active;i++)carry+=base[i]-actual[i];
- const activeDays=active<weeks.length?Math.max(0,Math.round((weeks[active].end-today)/86400000)+1):0;
- const weights=days.map((d,i)=>i<active?0:(i===active?activeDays:d)),weightTotal=weights.reduce((a,b)=>a+b,0);
- const shares=weeks.map(()=>0);let left=carry;const eligible=weights.map((d,i)=>({d,i})).filter(x=>x.d>0);
- if(weightTotal>0)eligible.forEach((x,j)=>{const share=j===eligible.length-1?left:Math.round(carry*x.d/weightTotal);shares[x.i]=share;left-=share});
- return weeks.map((w,i)=>{const spent=actual[i]/100,original=base[i]/100,carryIn=shares[i]/100,available=(base[i]+shares[i])/100,isCurrent=i===active,completed=i<active,remaining=isCurrent?available-spent:completed?available-spent:available;return {w,days:days[i],original,carryIn,totalAvailable:available,actual:spent,remaining,pct:available>0?spent/available*100:(spent>0?100:0),isCurrent,completed,overspendRemaining:Math.max(0,-remaining)}});
+ const remainingDays=weeks.map((w,i)=>i<active?0:(i===active?Math.max(0,Math.round((w.end-today)/86400000)+1):days[i]));
+ const weightsTotal=remainingDays.reduce((a,b)=>a+b,0);
+ const baseRemaining=base.map((n,i)=>i===active&&active<weeks.length?Math.round(n*remainingDays[i]/days[i]):(i<active?0:n));
+ const shares=weeks.map(()=>0);let left=carry;const eligible=remainingDays.map((d,i)=>({d,i})).filter(x=>x.d>0);
+ if(weightsTotal>0)eligible.forEach((x,j)=>{const share=j===eligible.length-1?left:Math.round(carry*x.d/weightsTotal);shares[x.i]=share;left-=share});
+ return weeks.map((w,i)=>{
+  const spent=actual[i]/100,original=base[i]/100,carryIn=shares[i]/100,available=(baseRemaining[i]+shares[i])/100,isCurrent=i===active,completed=i<active;
+  const spentFromToday=isCurrent?Math.round(txByWeek[i].filter(t=>parse(t.date)>=today).reduce((s,t)=>s+Number(t.amount||0),0)*100)/100:(completed?spent:0);
+  const remaining=completed?available-spent:isCurrent?available-spentFromToday:available;
+  return {w,days:remainingDays[i],original,carryIn,totalAvailable:available,actual:spent,remaining,pct:available>0?spentFromToday/available*100:(spentFromToday>0?100:0),isCurrent,completed,overspendRemaining:Math.max(0,-remaining)};
+ });
 }
 function total(arr,key='amount'){return arr.reduce((s,x)=>s+Number(x[key]||0),0)}
 function ownerClass(o){return esc(o||'Joint')}
