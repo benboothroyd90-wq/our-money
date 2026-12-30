@@ -137,13 +137,13 @@ function weeklyData(p){
  const weeks=weeksFor(p),tx=txFor(p).filter(flexibleTx),budget=periodBudget(p),days=weeks.map(w=>Math.round((w.end-w.start)/86400000)+1);
  const base=[];let assigned=0,totalCents=Math.round(budget.flexible*100),periodDays=days.reduce((x,y)=>x+y,0);
  days.forEach((d,i)=>{const n=i===days.length-1?totalCents-assigned:Math.round(totalCents*d/periodDays);base.push(n);assigned+=n});
- dueItems(state.oneoffs,p).forEach(one=>{const idx=weeks.findIndex(w=>one.dueDate>=w.start&&one.dueDate<=w.end);if(idx<0)return;const amount=Math.round(Number(one.amount||0)*100),weights=days.map((d,i)=>i===idx?0:d),sum=weights.reduce((x,y)=>x+y,0);base[idx]+=amount;if(!sum)return;let left=amount;const targets=weights.map((d,i)=>({i,d})).filter(x=>x.d);targets.forEach((x,j)=>{const cut=j===targets.length-1?left:Math.round(amount*x.d/sum);base[x.i]-=cut;left-=cut})});
+ dueItems(state.oneoffs,p).filter(one=>!one.paid).forEach(one=>{const idx=weeks.findIndex(w=>one.dueDate>=w.start&&one.dueDate<=w.end);if(idx<0)return;const amount=Math.round(Number(one.amount||0)*100),weights=days.map((d,i)=>i===idx?0:d),sum=weights.reduce((x,y)=>x+y,0);base[idx]+=amount;if(!sum)return;let left=amount;const targets=weights.map((d,i)=>({i,d})).filter(x=>x.d);targets.forEach((x,j)=>{const cut=j===targets.length-1?left:Math.round(amount*x.d/sum);base[x.i]-=cut;left-=cut})});
  const txByWeek=weeks.map(w=>tx.filter(t=>{const d=parse(t.date);return d>=w.start&&d<=w.end}));
  const actual=txByWeek.map(a=>Math.round(a.reduce((s,t)=>s+Number(t.amount||0),0)*100));
  const today=new Date();today.setHours(0,0,0,0);
  const current=weeks.findIndex(w=>today>=w.start&&today<=w.end),before=today<p.start,after=today>p.end;
- const active=before?0:after?weeks.length:Math.max(0,current);
- const remainingDays=days.map((d,i)=>i<active?0:(i===active&&!before?Math.max(0,Math.round((weeks[i].end-today)/86400000)+1):d));
+ const active=before?-1:after?weeks.length:current;
+ const remainingDays=days.map((d,i)=>i<active?0:(i===active&&!before&&!after?Math.max(0,Math.round((weeks[i].end-today)/86400000)+1):d));
  const allocations=base.slice();
  // Replay completed weeks in order; the current week is weighted only by days still remaining.
  for(let i=0;i<active;i++){
@@ -155,7 +155,7 @@ function weeklyData(p){
   return weeks.map((w,i)=>{const raw=allocations[i],remaining=raw-actual[i];return {w,days:days[i],original:base[i]/100,carryIn:(raw-base[i])/100,totalAvailable:Math.max(0,raw)/100,rawAvailable:raw/100,actual:actual[i]/100,spendToApply:actual[i]/100,remaining:remaining/100,pct:raw>0?actual[i]/raw*100:(actual[i]>0?100:0),isCurrent:false,completed:true,overspendRemaining:Math.max(0,-remaining)/100}});
  }
  return weeks.map((w,i)=>{
-  const completed=i<active,isCurrent=i===active,spent=actual[i]/100,raw=allocations[i];
+  const completed=i<active,isCurrent=!before&&!after&&i===active,spent=actual[i]/100,raw=allocations[i];
   // Keep the current week's full adjusted budget and full actual spend visible.
   // Its remaining amount is budget minus all spend in that week; earlier spend is not subtracted again.
   const available=raw,applySpend=spent,remaining=(available/100)-spent;
