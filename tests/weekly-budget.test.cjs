@@ -28,8 +28,9 @@ function makeEngine({budget=300, actual=[], oneoffs=[], types=[]}={}) {
   const periodBudget=()=>({flexible:budget});
   const dueItems=(items,p)=>items.map(x=>({...x,dueDate:new Date(x.date+'T12:00:00')}));
   const parse=s=>new Date(s+'T12:00:00');
-  const fn = new Function('state','weeksFor','txFor','flexibleTx','periodBudget','dueItems','parse',weeklySource+'; return weeklyData;');
-  return fn(state,weeksFor,txFor,flexibleTx,periodBudget,dueItems,parse);
+  const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+  const fn = new Function('state','weeksFor','txFor','flexibleTx','periodBudget','dueItems','parse','addDays',weeklySource+'; return weeklyData;');
+  return fn(state,weeksFor,txFor,flexibleTx,periodBudget,dueItems,parse,addDays);
 }
 const period={start:new Date('2026-12-18T00:00:00'),end:new Date('2027-01-07T00:00:00')};
 
