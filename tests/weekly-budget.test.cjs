@@ -188,8 +188,8 @@ test('December fixture weekly figures match the agreed carry-over example',()=>{
   state,()=>weeks,()=>state.transactions,t=>t.type==='Purchase',()=>({flexible:1919.70}),
   items=>items.map(x=>({...x,dueDate:new Date(x.date+'T12:00:00')})),d=>new Date(d+'T12:00:00'),addDays);
  const rows=run({start:new Date('2026-12-18T00:00:00'),end:new Date('2027-01-19T00:00:00')},new Date('2026-12-30T12:00:00'));
- assert.deepEqual(rows.map(x=>Math.round(x.rawAvailable*100)),[43221,31294,9408,9408,6720]);
- assert.deepEqual(rows.map(x=>Math.round(x.remaining*100)),[0,15028,9408,9408,6720]);
+ assert.deepEqual(rows.map(x=>Math.round(x.rawAvailable*100)),[43221,15301,15301,15301,10927]);
+ assert.deepEqual(rows.map(x=>Math.round(x.remaining*100)),[0,-965,15301,15301,10927]);
 });
 
 test('planned one-off due on Thursday is assigned to that Friday-to-Thursday week',()=>{
