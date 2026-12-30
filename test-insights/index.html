@@ -147,7 +147,7 @@ function weeklyData(p){
  const allocations=base.slice();
  // Replay completed weeks in order; the current week is weighted only by days still remaining.
  for(let i=0;i<active;i++){
-  const variance=allocations[i]-actual[i],targets=remainingDays.map((d,j)=>j>i?d:0),weight=targets.reduce((x,y)=>x+y,0);
+  const variance=allocations[i]-actual[i],targets=days.map((d,j)=>j>i?(after?d:remainingDays[j]):0),weight=targets.reduce((x,y)=>x+y,0);
   if(!weight)continue;let left=variance;const eligible=targets.map((d,j)=>({d,j})).filter(x=>x.d>0);
   eligible.forEach((x,k)=>{const share=k===eligible.length-1?left:Math.round(variance*x.d/weight);allocations[x.j]+=share;left-=share});
  }
