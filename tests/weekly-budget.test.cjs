@@ -69,3 +69,10 @@ test('finished period preserves negative balance while totals reconcile',()=>{
  assert.equal(rows.every(x=>x.completed),true);
  assert.equal(Math.round(rows.reduce((s,x)=>s+x.remaining,0)*100),1000);
 });
+
+test('large overspend keeps a deficit when future weekly allocation falls below zero',()=>{
+ const rows=makeEngine({budget:300,actual:[500,0,0]})(period,new Date('2026-12-29T12:00:00'));
+ assert.ok(rows[1].rawAvailable<0);
+ assert.ok(rows[2].rawAvailable<0);
+ assert.equal(Math.round(rows.reduce((sum,x)=>sum+x.remaining,0)*100),-20000);
+});
