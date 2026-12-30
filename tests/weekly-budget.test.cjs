@@ -76,3 +76,15 @@ test('large overspend keeps a deficit when future weekly allocation falls below 
  assert.ok(rows[2].rawAvailable<0);
  assert.equal(Math.round(rows.reduce((sum,x)=>sum+x.remaining,0)*100),-20000);
 });
+
+test('completed weeks do not contribute their already-spent balance twice',()=>{
+ const rows=makeEngine({budget:300,actual:[120,0,0]})(period,new Date('2026-12-29T12:00:00'));
+ assert.equal(rows[0].completed,true);
+ assert.equal(rows[0].remaining,0);
+ assert.equal(Math.round((rows[1].remaining+rows[2].remaining)*100),18000);
+});
+test('current and future weekly balances reconcile to period budget less all spend',()=>{
+ const rows=makeEngine({budget:300,actual:[80,40,0]})(period,new Date('2026-12-28T12:00:00'));
+ const outstanding=rows.filter(x=>!x.completed).reduce((sum,x)=>sum+x.remaining,0);
+ assert.equal(Math.round(outstanding*100),18000);
+});
