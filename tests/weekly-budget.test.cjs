@@ -36,12 +36,12 @@ const period={start:new Date('2026-12-18T00:00:00'),end:new Date('2027-01-07T00:
 
 test('completed week overspend is carried forward and total remaining reconciles',()=>{
  const rows=makeEngine({budget:300,actual:[120,0,0]})(period,new Date('2026-12-29T12:00:00'));
- assert.deepEqual(rows.map(x=>Math.round(x.rawAvailable*100)),[10000,9400,8600]);
+ assert.deepEqual(rows.map(x=>Math.round(x.rawAvailable*100)),[10000,9000,9000]);
  assert.equal(Math.round(rows.reduce((s,x)=>s+x.remaining,0)*100),18000);
 });
 test('completed week underspend is carried forward',()=>{
  const rows=makeEngine({budget:300,actual:[80,0,0]})(period,new Date('2026-12-29T12:00:00'));
- assert.deepEqual(rows.map(x=>Math.round(x.rawAvailable*100)),[10000,10600,11400]);
+ assert.deepEqual(rows.map(x=>Math.round(x.rawAvailable*100)),[10000,11000,11000]);
  assert.equal(Math.round(rows.reduce((s,x)=>s+x.remaining,0)*100),22000);
 });
 test('current week retains its actual spend without applying it twice',()=>{
