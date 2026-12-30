@@ -126,7 +126,7 @@ test('zero flexible budget stays at zero without producing NaN or Infinity',()=>
 
 test('real app week builder creates consecutive Friday-to-Thursday weeks for the December payday period',()=>{
  const app=fs.readFileSync('test-insights/index.html','utf8');
- const a=app.indexOf('function weeksFor('),b=app.indexOf('\\nfunction frequencyDates',a);
+ const a=app.indexOf('function weeksFor('),b=app.indexOf('\nfunction frequencyDates',a);
  assert.ok(a>=0&&b>a,'weeksFor function must exist');
  const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
  const weeks=new Function('addDays',app.slice(a,b)+';return weeksFor;')(addDays)({
