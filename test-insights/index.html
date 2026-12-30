@@ -143,17 +143,17 @@ function weeklyData(p){
  const today=new Date();today.setHours(0,0,0,0);
  const current=weeks.findIndex(w=>today>=w.start&&today<=w.end),before=today<p.start,after=today>p.end;
  const active=before?0:after?weeks.length:Math.max(0,current);
+ const remainingDays=days.map((d,i)=>i<active?0:(i===active&&!before?Math.max(0,Math.round((weeks[i].end-today)/86400000)+1):d));
  const allocations=base.slice();
- // Replay every completed week in order. Each variance is spread over weeks that remained after that week.
+ // Replay completed weeks in order; the current week is weighted only by days still remaining.
  for(let i=0;i<active;i++){
-  const variance=allocations[i]-actual[i],targets=days.slice(i+1),weight=targets.reduce((x,y)=>x+y,0);
-  if(!weight)continue;let left=variance;
-  for(let j=i+1;j<weeks.length;j++){const share=j===weeks.length-1?left:Math.round(variance*days[j]/weight);allocations[j]+=share;left-=share}
+  const variance=allocations[i]-actual[i],targets=remainingDays.map((d,j)=>j>i?d:0),weight=targets.reduce((x,y)=>x+y,0);
+  if(!weight)continue;let left=variance;const eligible=targets.map((d,j)=>({d,j})).filter(x=>x.d>0);
+  eligible.forEach((x,k)=>{const share=k===eligible.length-1?left:Math.round(variance*x.d/weight);allocations[x.j]+=share;left-=share});
  }
  if(after){
   return weeks.map((w,i)=>{const raw=allocations[i],remaining=raw-actual[i];return {w,days:days[i],original:base[i]/100,carryIn:(raw-base[i])/100,totalAvailable:Math.max(0,raw)/100,rawAvailable:raw/100,actual:actual[i]/100,spendToApply:actual[i]/100,remaining:remaining/100,pct:raw>0?actual[i]/raw*100:(actual[i]>0?100:0),isCurrent:false,completed:true,overspendRemaining:Math.max(0,-remaining)/100}});
  }
- const remainingDays=days.map((d,i)=>i<active?0:(i===active&&!before?Math.max(0,Math.round((weeks[i].end-today)/86400000)+1):d));
  return weeks.map((w,i)=>{
   const completed=i<active,isCurrent=i===active,spent=actual[i]/100,raw=allocations[i];
   const spentBefore=isCurrent&&!before?Math.round(txByWeek[i].filter(t=>parse(t.date)<today).reduce((s,t)=>s+Number(t.amount||0),0)*100)/100:0;
