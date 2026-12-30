@@ -156,12 +156,9 @@ function weeklyData(p){
  }
  return weeks.map((w,i)=>{
   const completed=i<active,isCurrent=i===active,spent=actual[i]/100,raw=allocations[i];
-  const spentBefore=isCurrent&&!before?Math.round(txByWeek[i].filter(t=>parse(t.date)<today).reduce((s,t)=>s+Number(t.amount||0),0)*100)/100:0;
-  const spentToday=isCurrent&&!before?Math.round(txByWeek[i].filter(t=>parse(t.date)>=today).reduce((s,t)=>s+Number(t.amount||0),0)*100)/100:0;
-  const currentRaw=isCurrent?raw-Math.round(spentBefore*100):raw;
-  const available=isCurrent?currentRaw:raw;
-  const applySpend=completed?spent:spentToday;
-  const remaining=(available/100)-applySpend;
+  // Keep the current week's full adjusted budget and full actual spend visible.
+  // Its remaining amount is budget minus all spend in that week; earlier spend is not subtracted again.
+  const available=raw,applySpend=spent,remaining=(available/100)-spent;
   return {w,days:remainingDays[i],original:base[i]/100,carryIn:(raw-base[i])/100,totalAvailable:Math.max(0,available)/100,rawAvailable:available/100,actual:spent,spendToApply:applySpend,remaining,pct:available>0?applySpend/(available/100)*100:(applySpend>0?100:0),isCurrent,completed,overspendRemaining:Math.max(0,-remaining)};
  });
 }
