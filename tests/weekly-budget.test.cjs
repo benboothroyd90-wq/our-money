@@ -8,7 +8,7 @@ const end = html.indexOf('\nfunction total(', start);
 assert.ok(start >= 0 && end > start, 'weeklyData function must exist in test app');
 const weeklySource = html.slice(start, end);
 
-function makeEngine({budget=300, actual=[], oneoffs=[]}={}) {
+function makeEngine({budget=300, actual=[], oneoffs=[], types=[]}={}) {
   const start = new Date('2026-12-18T00:00:00');
   const end = new Date('2027-01-07T00:00:00');
   const weeks = [
@@ -17,7 +17,7 @@ function makeEngine({budget=300, actual=[], oneoffs=[]}={}) {
     {start:new Date('2027-01-01T00:00:00'),end:new Date('2027-01-07T00:00:00')}
   ];
   const state = {
-    transactions: actual.map((amount,i)=>({date:['2026-12-20','2026-12-27','2027-01-03'][i],amount,type:'Purchase'})),
+    transactions: actual.map((amount,i)=>({date:['2026-12-20','2026-12-27','2027-01-03'][i],amount,type:types[i]||'Purchase'})),
     oneoffs,
     incomes:[], bills:[], debts:[],
     settings:{personalAllowances:{Ben:0,Poppy:0}}
@@ -87,4 +87,13 @@ test('current and future weekly balances reconcile to period budget less all spe
  const rows=makeEngine({budget:300,actual:[80,40,0]})(period,new Date('2026-12-28T12:00:00'));
  const outstanding=rows.filter(x=>!x.completed).reduce((sum,x)=>sum+x.remaining,0);
  assert.equal(Math.round(outstanding*100),18000);
+});
+
+test('transfers, card repayments, loan repayments and income are excluded from flexible spending',()=>{
+ const rows=makeEngine({budget:300,actual:[50,60,70],types:['Purchase','Card repayment','Income']})(period,new Date('2026-12-29T12:00:00'));
+ assert.equal(Math.round(rows.reduce((sum,x)=>sum+x.actual,0)*100),5000);
+});
+test('weekly base allocations preserve every penny of the pay-period budget',()=>{
+ const rows=makeEngine({budget:301.17})(period,new Date('2026-12-29T12:00:00'));
+ assert.equal(Math.round(rows.reduce((sum,x)=>sum+x.original,0)*100),30117);
 });
