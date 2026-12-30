@@ -152,7 +152,7 @@ function weeklyData(p){
   eligible.forEach((x,k)=>{const share=k===eligible.length-1?left:Math.round(variance*x.d/weight);allocations[x.j]+=share;left-=share});
  }
  if(after){
-  return weeks.map((w,i)=>{const raw=allocations[i],remaining=Math.max(0,raw-actual[i]);return {w,days:days[i],original:base[i]/100,carryIn:(raw-base[i])/100,totalAvailable:Math.max(0,raw)/100,rawAvailable:raw/100,actual:actual[i]/100,spendToApply:actual[i]/100,remaining:remaining/100,pct:raw>0?actual[i]/raw*100:(actual[i]>0?100:0),isCurrent:false,completed:true,overspendRemaining:0}});
+  return weeks.map((w,i)=>{const raw=allocations[i],remaining=raw-actual[i];return {w,days:days[i],original:base[i]/100,carryIn:(raw-base[i])/100,totalAvailable:Math.max(0,raw)/100,rawAvailable:raw/100,actual:actual[i]/100,spendToApply:actual[i]/100,remaining:remaining/100,pct:raw>0?actual[i]/raw*100:(actual[i]>0?100:0),isCurrent:false,completed:true,overspendRemaining:Math.max(0,-remaining)/100}});
  }
  return weeks.map((w,i)=>{
   const completed=i<active,isCurrent=!before&&!after&&i===active,spent=actual[i]/100,raw=allocations[i];
