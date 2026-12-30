@@ -111,3 +111,15 @@ test('a planned one-off in the final week is funded by earlier weeks',()=>{
  assert.deepEqual(rows.map(x=>Math.round(x.original*100)),[8500,8500,13000]);
  assert.equal(Math.round(rows.reduce((sum,x)=>sum+x.original,0)*100),30000);
 });
+
+test('period start date marks the first Friday-to-Thursday week as current',()=>{
+ const rows=makeEngine({budget:300})(period,new Date('2026-12-18T12:00:00'));
+ assert.equal(rows[0].isCurrent,true);
+ assert.equal(rows[0].completed,false);
+ assert.equal(rows[0].days,7);
+});
+test('zero flexible budget stays at zero without producing NaN or Infinity',()=>{
+ const rows=makeEngine({budget:0})(period,new Date('2026-12-29T12:00:00'));
+ assert.equal(rows.reduce((sum,x)=>sum+x.original,0),0);
+ assert.ok(rows.every(x=>Number.isFinite(x.pct)));
+});
