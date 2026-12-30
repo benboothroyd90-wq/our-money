@@ -123,3 +123,21 @@ test('zero flexible budget stays at zero without producing NaN or Infinity',()=>
  assert.equal(rows.reduce((sum,x)=>sum+x.original,0),0);
  assert.ok(rows.every(x=>Number.isFinite(x.pct)));
 });
+
+test('real app week builder creates consecutive Friday-to-Thursday weeks for the December payday period',()=>{
+ const app=fs.readFileSync('test-insights/index.html','utf8');
+ const a=app.indexOf('function weeksFor('),b=app.indexOf('\\nfunction frequencyDates',a);
+ assert.ok(a>=0&&b>a,'weeksFor function must exist');
+ const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+ const weeks=new Function('addDays',app.slice(a,b)+';return weeksFor;')(addDays)({
+  start:new Date('2026-12-18T00:00:00'),
+  end:new Date('2027-01-19T00:00:00')
+ });
+ assert.deepEqual(weeks.map(w=>[w.start.toISOString().slice(0,10),w.end.toISOString().slice(0,10)]),[
+  ['2026-12-18','2026-12-24'],
+  ['2026-12-25','2026-12-31'],
+  ['2027-01-01','2027-01-07'],
+  ['2027-01-08','2027-01-14'],
+  ['2027-01-15','2027-01-19']
+ ]);
+});
