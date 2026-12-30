@@ -158,7 +158,7 @@ function weeklyData(p){
   const spent=actual[i]/100,original=base[i]/100,carryIn=shares[i]/100,available=(baseRemaining[i]+shares[i])/100,isCurrent=i===active,completed=i<active;
   const spentFromToday=isCurrent?Math.round(txByWeek[i].filter(t=>parse(t.date)>=today).reduce((s,t)=>s+Number(t.amount||0),0)*100)/100:(completed?spent:0);
   const remaining=completed?available-spent:isCurrent?available-spentFromToday:available;
-  return {w,days:remainingDays[i],original,carryIn,totalAvailable:available,actual:spent,remaining,pct:available>0?spentFromToday/available*100:(spentFromToday>0?100:0),isCurrent,completed,overspendRemaining:Math.max(0,-remaining)};
+  return {w,days:remainingDays[i],original,carryIn,totalAvailable:available,actual:spent,spendToApply:spentFromToday,remaining,pct:available>0?spentFromToday/available*100:(spentFromToday>0?100:0),isCurrent,completed,overspendRemaining:Math.max(0,-remaining)};
  });
 }
 function total(arr,key='amount'){return arr.reduce((s,x)=>s+Number(x[key]||0),0)}
