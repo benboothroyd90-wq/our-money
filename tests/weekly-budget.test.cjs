@@ -159,7 +159,7 @@ test('December household-shaped five-week fixture reconciles budget, spending an
  };
  const run=new Function('state','weeksFor','txFor','flexibleTx','periodBudget','dueItems','parse',
   weeklySource+';return weeklyData;')(
-   state,()=>weeks,()=>state.transactions,t=>t.type==='Purchase',
+   state,()=>weeks,()=>state.transactions.filter(t=>t.date>='2026-12-18'&&t.date<='2027-01-19'),t=>t.type==='Purchase',
    ()=>({flexible:1919.70}),
    items=>items.map(x=>({...x,dueDate:new Date(x.date+'T12:00:00')})),
    d=>new Date(d+'T12:00:00')
