@@ -1,0 +1,60 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+
+const html = fs.readFileSync('test-insights/index.html', 'utf8');
+const start = html.indexOf('function weeklyData(');
+const end = html.indexOf('\nfunction total(', start);
+assert.ok(start >= 0 && end > start, 'weeklyData function must exist in test app');
+const weeklySource = html.slice(start, end);
+
+function makeEngine({budget=300, actual=[], oneoffs=[]}={}) {
+  const start = new Date('2026-12-18T00:00:00');
+  const end = new Date('2027-01-07T00:00:00');
+  const weeks = [
+    {start:new Date('2026-12-18T00:00:00'),end:new Date('2026-12-24T00:00:00')},
+    {start:new Date('2026-12-25T00:00:00'),end:new Date('2026-12-31T00:00:00')},
+    {start:new Date('2027-01-01T00:00:00'),end:new Date('2027-01-07T00:00:00')}
+  ];
+  const state = {
+    transactions: actual.map((amount,i)=>({date:['2026-12-20','2026-12-27','2027-01-03'][i],amount,type:'Purchase'})),
+    oneoffs,
+    incomes:[], bills:[], debts:[],
+    settings:{personalAllowances:{Ben:0,Poppy:0}}
+  };
+  const weeksFor=()=>weeks;
+  const txFor=()=>state.transactions;
+  const flexibleTx=t=>!['Transfer','Card repayment','Loan repayment','Income'].includes(t.type);
+  const periodBudget=()=>({flexible:budget});
+  const dueItems=(items,p)=>items.map(x=>({...x,dueDate:new Date(x.date+'T12:00:00')}));
+  const parse=s=>new Date(s+'T12:00:00');
+  const fn = new Function('state','weeksFor','txFor','flexibleTx','periodBudget','dueItems','parse',weeklySource+'; return weeklyData;');
+  return fn(state,weeksFor,txFor,flexibleTx,periodBudget,dueItems,parse);
+}
+const period={start:new Date('2026-12-18T00:00:00'),end:new Date('2027-01-07T00:00:00')};
+
+test('completed week overspend is carried forward and total remaining reconciles',()=>{
+ const rows=makeEngine({budget:300,actual:[120,0,0]})(period,new Date('2026-12-29T12:00:00'));
+ assert.deepEqual(rows.map(x=>Math.round(x.rawAvailable*100)),[10000,9000,9000]);
+ assert.equal(Math.round(rows.reduce((s,x)=>s+x.remaining,0)*100),16000);
+});
+test('completed week underspend is carried forward',()=>{
+ const rows=makeEngine({budget:300,actual:[80,0,0]})(period,new Date('2026-12-29T12:00:00'));
+ assert.deepEqual(rows.map(x=>Math.round(x.rawAvailable*100)),[10000,11000,11000]);
+ assert.equal(Math.round(rows.reduce((s,x)=>s+x.remaining,0)*100),22000);
+});
+test('current week retains its actual spend without applying it twice',()=>{
+ const rows=makeEngine({budget:300,actual:[80,40,0]})(period,new Date('2026-12-28T12:00:00'));
+ assert.equal(rows[1].isCurrent,true);
+ assert.equal(Math.round(rows[1].actual*100),4000);
+ assert.equal(Math.round(rows.reduce((s,x)=>s+x.remaining,0)*100),18000);
+});
+test('future period does not mark its first week as current',()=>{
+ const rows=makeEngine({budget:300})(period,new Date('2026-12-01T12:00:00'));
+ assert.equal(rows.some(x=>x.isCurrent),false);
+});
+test('planned one-off increases its week and redistributes across other weeks',()=>{
+ const rows=makeEngine({budget:300,oneoffs:[{date:'2026-12-20',amount:30,paid:false}]})(period,new Date('2026-12-29T12:00:00'));
+ assert.equal(Math.round(rows[0].original*100),13000);
+ assert.equal(Math.round(rows.reduce((s,x)=>s+x.original,0)*100),30000);
+});
