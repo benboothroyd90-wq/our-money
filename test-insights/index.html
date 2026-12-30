@@ -152,14 +152,13 @@ function weeklyData(p,todayOverride=null){
   eligible.forEach((x,k)=>{const share=k===eligible.length-1?left:Math.round(variance*x.d/weight);allocations[x.j]+=share;left-=share});
  }
  if(after){
-  const periodRemaining=totalCents-actual.reduce((sum,n)=>sum+n,0);
-  return weeks.map((w,i)=>{const raw=allocations[i],remaining=i===weeks.length-1?periodRemaining:0;return {w,days:days[i],original:base[i]/100,carryIn:(raw-base[i])/100,totalAvailable:Math.max(0,raw)/100,rawAvailable:raw/100,actual:actual[i]/100,spendToApply:actual[i]/100,remaining:remaining/100,pct:raw>0?actual[i]/raw*100:(actual[i]>0?100:0),isCurrent:false,completed:true,overspendRemaining:Math.max(0,-remaining)/100}});
+  return weeks.map((w,i)=>{const raw=allocations[i],remaining=raw-actual[i];return {w,days:days[i],original:base[i]/100,carryIn:(raw-base[i])/100,totalAvailable:Math.max(0,raw)/100,rawAvailable:raw/100,actual:actual[i]/100,spendToApply:actual[i]/100,remaining:remaining/100,pct:raw>0?actual[i]/raw*100:(actual[i]>0?100:0),isCurrent:false,completed:true,overspendRemaining:Math.max(0,-remaining)/100}});
  }
  return weeks.map((w,i)=>{
   const completed=i<active,isCurrent=!before&&!after&&i===active,spent=actual[i]/100,raw=allocations[i];
   // Keep the current week's full adjusted budget and full actual spend visible.
   // Its remaining amount is budget minus all spend in that week; earlier spend is not subtracted again.
-  const available=raw,applySpend=spent,remaining=completed?0:(available/100)-spent;
+  const available=raw,applySpend=spent,remaining=(available/100)-spent;
   return {w,days:remainingDays[i],original:base[i]/100,carryIn:(raw-base[i])/100,totalAvailable:Math.max(0,available)/100,rawAvailable:available/100,actual:spent,spendToApply:applySpend,remaining,pct:available>0?applySpend/(available/100)*100:(applySpend>0?100:0),isCurrent,completed,overspendRemaining:Math.max(0,-remaining)};
  });
 }
