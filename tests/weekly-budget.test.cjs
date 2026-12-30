@@ -157,12 +157,12 @@ test('December household-shaped five-week fixture reconciles budget, spending an
   oneoffs:[{date:'2026-12-20',amount:25,paid:false}],
   incomes:[],bills:[],debts:[],settings:{personalAllowances:{Ben:200,Poppy:200}}
  };
- const run=new Function('state','weeksFor','txFor','flexibleTx','periodBudget','dueItems','parse',
+ const run=new Function('state','weeksFor','txFor','flexibleTx','periodBudget','dueItems','parse','addDays',
   weeklySource+';return weeklyData;')(
    state,()=>weeks,()=>state.transactions.filter(t=>t.date>='2026-12-18'&&t.date<='2027-01-19'),t=>t.type==='Purchase',
    ()=>({flexible:1919.70}),
    items=>items.map(x=>({...x,dueDate:new Date(x.date+'T12:00:00')})),
-   d=>new Date(d+'T12:00:00')
+   d=>new Date(d+'T12:00:00'),addDays
   );
  const rows=run({start:new Date('2026-12-18T00:00:00'),end:new Date('2027-01-19T00:00:00')},new Date('2026-12-30T12:00:00'));
  assert.equal(rows.length,5);
