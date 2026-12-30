@@ -172,6 +172,26 @@ test('December household-shaped five-week fixture reconciles budget, spending an
  assert.equal(Math.round(rows.reduce((sum,x)=>sum+x.remaining,0)*100),40564);
 });
 
+
+test('December fixture weekly figures match the agreed carry-over example',()=>{
+ const app=fs.readFileSync('test-insights/index.html','utf8');
+ const a=app.indexOf('function weeksFor('),b=app.indexOf('function frequencyDates',a);
+ const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+ const weeks=new Function('addDays',app.slice(a,b)+';return weeksFor;')(addDays)({
+  start:new Date('2026-12-18T00:00:00'),end:new Date('2027-01-19T00:00:00')
+ });
+ const state={transactions:[
+  {date:'2026-12-24',amount:1351.40,type:'Purchase'},
+  {date:'2026-12-28',amount:162.66,type:'Purchase'}
+ ],oneoffs:[{date:'2026-12-20',amount:25,paid:false}],incomes:[],bills:[],debts:[],settings:{personalAllowances:{Ben:200,Poppy:200}}};
+ const run=new Function('state','weeksFor','txFor','flexibleTx','periodBudget','dueItems','parse','addDays',weeklySource+';return weeklyData;')(
+  state,()=>weeks,()=>state.transactions,t=>t.type==='Purchase',()=>({flexible:1919.70}),
+  items=>items.map(x=>({...x,dueDate:new Date(x.date+'T12:00:00')})),d=>new Date(d+'T12:00:00'),addDays);
+ const rows=run({start:new Date('2026-12-18T00:00:00'),end:new Date('2027-01-19T00:00:00')},new Date('2026-12-30T12:00:00'));
+ assert.deepEqual(rows.map(x=>Math.round(x.rawAvailable*100)),[43221,31294,9408,9408,6720]);
+ assert.deepEqual(rows.map(x=>Math.round(x.remaining*100)),[0,15028,9408,9408,6720]);
+});
+
 test('planned one-off due on Thursday is assigned to that Friday-to-Thursday week',()=>{
  const rows=makeEngine({budget:300,oneoffs:[{date:'2026-12-24',amount:30,paid:false}]})(period,new Date('2026-12-29T12:00:00'));
  assert.equal(Math.round(rows[0].original*100),13000);
