@@ -97,3 +97,17 @@ test('weekly base allocations preserve every penny of the pay-period budget',()=
  const rows=makeEngine({budget:301.17})(period,new Date('2026-12-29T12:00:00'));
  assert.equal(Math.round(rows.reduce((sum,x)=>sum+x.original,0)*100),30117);
 });
+
+test('multiple planned one-offs preserve the total budget across their target weeks',()=>{
+ const rows=makeEngine({budget:300,oneoffs:[
+  {date:'2026-12-20',amount:30,paid:false},
+  {date:'2026-12-27',amount:30,paid:false}
+ ]})(period,new Date('2026-12-29T12:00:00'));
+ assert.deepEqual(rows.map(x=>Math.round(x.original*100)),[11500,11500,7000]);
+ assert.equal(Math.round(rows.reduce((sum,x)=>sum+x.original,0)*100),30000);
+});
+test('a planned one-off in the final week is funded by earlier weeks',()=>{
+ const rows=makeEngine({budget:300,oneoffs:[{date:'2027-01-03',amount:30,paid:false}]})(period,new Date('2026-12-29T12:00:00'));
+ assert.deepEqual(rows.map(x=>Math.round(x.original*100)),[8500,8500,13000]);
+ assert.equal(Math.round(rows.reduce((sum,x)=>sum+x.original,0)*100),30000);
+});
