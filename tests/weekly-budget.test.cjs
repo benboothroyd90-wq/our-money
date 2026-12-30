@@ -58,3 +58,14 @@ test('planned one-off increases its week and redistributes across other weeks',(
  assert.equal(Math.round(rows[0].original*100),13000);
  assert.equal(Math.round(rows.reduce((s,x)=>s+x.original,0)*100),30000);
 });
+
+test('paid one-off remains allocated to its planned week',()=>{
+ const rows=makeEngine({budget:300,oneoffs:[{date:'2026-12-20',amount:30,paid:true}]})(period,new Date('2026-12-29T12:00:00'));
+ assert.equal(Math.round(rows[0].original*100),13000);
+ assert.equal(Math.round(rows.reduce((s,x)=>s+x.original,0)*100),30000);
+});
+test('finished period preserves negative balance while totals reconcile',()=>{
+ const rows=makeEngine({budget:300,actual:[120,90,80]})(period,new Date('2027-01-08T12:00:00'));
+ assert.equal(rows.every(x=>x.completed),true);
+ assert.equal(Math.round(rows.reduce((s,x)=>s+x.remaining,0)*100),1000);
+});
