@@ -171,3 +171,25 @@ test('December household-shaped five-week fixture reconciles budget, spending an
  assert.equal(Math.round(rows.reduce((sum,x)=>sum+x.actual,0)*100),151406);
  assert.equal(Math.round(rows.reduce((sum,x)=>sum+x.remaining,0)*100),40564);
 });
+
+test('planned one-off due on Thursday is assigned to that Friday-to-Thursday week',()=>{
+ const rows=makeEngine({budget:300,oneoffs:[{date:'2026-12-24',amount:30,paid:false}]})(period,new Date('2026-12-29T12:00:00'));
+ assert.equal(Math.round(rows[0].original*100),13000);
+ assert.equal(Math.round(rows[1].original*100),8500);
+ assert.equal(Math.round(rows[2].original*100),8500);
+});
+
+test('planned one-off due on the final Thursday is assigned to the final week',()=>{
+ const rows=makeEngine({budget:300,oneoffs:[{date:'2027-01-07',amount:30,paid:false}]})(period,new Date('2026-12-29T12:00:00'));
+ assert.equal(Math.round(rows[0].original*100),8500);
+ assert.equal(Math.round(rows[1].original*100),8500);
+ assert.equal(Math.round(rows[2].original*100),13000);
+});
+
+test('Thursday transaction is included in the correct weekly actual spend',()=>{
+ const rows=makeEngine({budget:300,actual:[50,60,70]})(period,new Date('2026-12-29T12:00:00'));
+ assert.equal(Math.round(rows[0].actual*100),5000);
+ assert.equal(Math.round(rows[1].actual*100),6000);
+ assert.equal(Math.round(rows[2].actual*100),7000);
+});
+
