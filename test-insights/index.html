@@ -134,27 +134,20 @@ function isCard(t){return (t.account||'').toLowerCase().includes('credit card')}
 function categoryNames(){let names=(state.settings.categories||[]).map(c=>c.name);return [...new Set([...names,'Other'])]}
 function periodBudget(p){let income=total(dueItems(state.incomes,p)),bills=total(dueItems(state.bills,p)),ones=total(dueItems(state.oneoffs,p)),debt=total(state.debts.flatMap(d=>frequencyDates({...d,frequency:'Monthly'},p.start,p.end).map(dueDate=>({amount:Number(d.planned)||0,dueDate})))),allowances=Object.values(state.settings.personalAllowances||{Ben:200,Poppy:200}).reduce((sum,v)=>sum+Math.max(0,Number(v)||0),0);let days=Math.round((p.end-p.start)/86400000)+1,flexible=income-bills-debt-allowances;return {income,bills,ones,debt,allowances,flexible,days,daily:days?flexible/days:0}}
 function weeklyData(p){
- const weeks=weeksFor(p),tx=txFor(p).filter(flexibleTx),budget=periodBudget(p);
- const days=weeks.map(w=>Math.round((w.end-w.start)/86400000)+1),periodDays=days.reduce((a,b)=>a+b,0);
- const cents=Math.round(budget.flexible*100),base=[],allocated=0;
- let used=0;
- days.forEach((d,i)=>{let n=i===days.length-1?cents-used:Math.round(cents*d/periodDays);base.push(n);used+=n});
- const planned=dueItems(state.oneoffs,p).filter(x=>!x.paid);
- planned.forEach(one=>{let idx=weeks.findIndex(w=>one.dueDate>=w.start&&one.dueDate<=w.end);if(idx<0)return;let amount=Math.round(Number(one.amount||0)*100);base[idx]+=amount;let others=days.map((d,i)=>i===idx?0:d),weight=others.reduce((a,b)=>a+b,0);let taken=0;others.forEach((d,i)=>{if(!d)return;let cut=i===others.length-1?amount-taken:Math.round(amount*d/weight);base[i]-=cut;taken+=cut})});
- const actual=weeks.map(w=>Math.round(tx.filter(t=>{let d=parse(t.date);return d>=w.start&&d<=w.end}).reduce((s,t)=>s+Number(t.amount||0),0)*100));
- const today=new Date();today.setHours(0,0,0,0);
- const current=weeks.findIndex(w=>today>=w.start&&today<=w.end),active=current>=0?current:today<p.start?0:weeks.length;
- const result=[],future=base.slice();
+ const weeks=weeksFor(p),tx=txFor(p).filter(flexibleTx),budget=periodBudget(p),days=weeks.map(w=>Math.round((w.end-w.start)/86400000)+1),periodDays=days.reduce((a,b)=>a+b,0);
+ const cents=Math.round(budget.flexible*100),base=[];let assigned=0;
+ days.forEach((d,i)=>{const n=i===days.length-1?cents-assigned:Math.round(cents*d/periodDays);base.push(n);assigned+=n});
+ // Planned one-offs are reservations: boost their week and fund them from every other week by day weight.
+ dueItems(state.oneoffs,p).forEach(one=>{const idx=weeks.findIndex(w=>one.dueDate>=w.start&&one.dueDate<=w.end);if(idx<0)return;const amount=Math.round(Number(one.amount||0)*100),others=days.map((d,i)=>i===idx?0:d),weight=others.reduce((a,b)=>a+b,0);base[idx]+=amount;if(!weight)return;let remaining=amount,eligible=others.map((d,i)=>({i,d})).filter(x=>x.d>0);eligible.forEach((x,j)=>{const cut=j===eligible.length-1?remaining:Math.round(amount*x.d/weight);base[x.i]-=cut;remaining-=cut})});
+ const actual=weeks.map(w=>Math.round(tx.filter(t=>{const d=parse(t.date);return d>=w.start&&d<=w.end}).reduce((s,t)=>s+Number(t.amount||0),0)*100));
+ const today=new Date();today.setHours(0,0,0,0);const current=weeks.findIndex(w=>today>=w.start&&today<=w.end),active=current>=0?current:(today< p.start?0:weeks.length);
  let carry=0;
- for(let i=0;i<weeks.length;i++){
-  const original=base[i]/100,spent=actual[i]/100,carryIn=carry/100;
-  if(i<active){const net=base[i]+carry-actual[i];result.push({w:weeks[i],days:days[i],original,carryIn,totalAvailable:(base[i]+carry)/100,actual:spent,remaining:net/100,pct:(base[i]+carry)>0?actual[i]/(base[i]+carry)*100:(actual[i]>0?100:0),isCurrent:false,completed:true});carry=net;continue}
-  if(i===active){const avail=base[i]+carry,remaining=avail-actual[i];result.push({w:weeks[i],days:Math.max(0,Math.round((weeks[i].end-today)/86400000)+1),original,carryIn,totalAvailable:avail/100,actual:spent,remaining:remaining/100,pct:avail>0?actual[i]/avail*100:(actual[i]>0?100:0),isCurrent:true,completed:false});carry=0;continue}
-  const remainingDays=days.slice(i).reduce((a,b)=>a+b,0),share=remainingDays?Math.round(carry*days[i]/remainingDays):0;
-  result.push({w:weeks[i],days:days[i],original,carryIn:share/100,totalAvailable:(base[i]+share)/100,actual:spent,remaining:(base[i]+share)/100,pct:0,isCurrent:false,completed:false});
-  carry-=share;
- }
- return result
+ for(let i=0;i<active;i++)carry+=base[i]-actual[i];
+ const activeDays=active<weeks.length?Math.max(0,Math.round((weeks[active].end-today)/86400000)+1):0;
+ const weights=days.map((d,i)=>i<active?0:(i===active?activeDays:d)),weightTotal=weights.reduce((a,b)=>a+b,0);
+ let carryLeft=carry,carryShares=weeks.map(()=>0),indices=weights.map((d,i)=>({d,i})).filter(x=>x.d>0);
+ indices.forEach((x,j)=>{const share=j===indices.length-1?carryLeft:Math.round(carry*x.d/weightTotal);carryShares[x.i]=share;carryLeft-=share});
+ return weeks.map((w,i)=>{const spent=actual[i]/100,original=base[i]/100,carryIn=carryShares[i]/100,available=(base[i]+carryShares[i])/100,isCurrent=i===active,completed=i<active,remaining=isCurrent?available-spent:completed?available-spent:available;return {w,days:days[i],original,carryIn,totalAvailable:available,actual:spent,remaining,pct:available>0?spent/available*100:(spent>0?100:0),isCurrent,completed,overspendRemaining:Math.max(0,-remaining)}});
 }
 function total(arr,key='amount'){return arr.reduce((s,x)=>s+Number(x[key]||0),0)}
 function ownerClass(o){return esc(o||'Joint')}
