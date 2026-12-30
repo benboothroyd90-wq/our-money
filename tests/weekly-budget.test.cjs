@@ -141,3 +141,32 @@ test('real app week builder creates consecutive Friday-to-Thursday weeks for the
   ['2027-01-15','2027-01-19']
  ]);
 });
+
+test('December household-shaped five-week fixture reconciles budget, spending and remaining',()=>{
+ const app=fs.readFileSync('test-insights/index.html','utf8');
+ const a=app.indexOf('function weeksFor('),b=app.indexOf('\\nfunction frequencyDates',a);
+ const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+ const weeks=new Function('addDays',app.slice(a,b)+';return weeksFor;')(addDays)({
+  start:new Date('2026-12-18T00:00:00'),end:new Date('2027-01-19T00:00:00')
+ });
+ const state={
+  transactions:[
+   {date:'2026-12-24',amount:1351.40,type:'Purchase'},
+   {date:'2026-12-28',amount:162.66,type:'Purchase'}
+  ],
+  oneoffs:[{date:'2026-12-20',amount:25,paid:false}],
+  incomes:[],bills:[],debts:[],settings:{personalAllowances:{Ben:200,Poppy:200}}
+ };
+ const run=new Function('state','weeksFor','txFor','flexibleTx','periodBudget','dueItems','parse',
+  weeklySource+';return weeklyData;')(
+   state,()=>weeks,()=>state.transactions,t=>t.type==='Purchase',
+   ()=>({flexible:1919.70}),
+   items=>items.map(x=>({...x,dueDate:new Date(x.date+'T12:00:00')})),
+   d=>new Date(d+'T12:00:00')
+  );
+ const rows=run({start:new Date('2026-12-18T00:00:00'),end:new Date('2027-01-19T00:00:00')},new Date('2026-12-30T12:00:00'));
+ assert.equal(rows.length,5);
+ assert.equal(Math.round(rows.reduce((sum,x)=>sum+x.original,0)*100),191970);
+ assert.equal(Math.round(rows.reduce((sum,x)=>sum+x.actual,0)*100),151406);
+ assert.equal(Math.round(rows.reduce((sum,x)=>sum+x.remaining,0)*100),40564);
+});
