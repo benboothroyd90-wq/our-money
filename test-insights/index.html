@@ -133,14 +133,14 @@ function flexibleTx(t){return t.type!=='Transfer'&&t.type!=='Card repayment'&&t.
 function isCard(t){return (t.account||'').toLowerCase().includes('credit card')}
 function categoryNames(){let names=(state.settings.categories||[]).map(c=>c.name);return [...new Set([...names,'Other'])]}
 function periodBudget(p){let income=total(dueItems(state.incomes,p)),bills=total(dueItems(state.bills,p)),ones=total(dueItems(state.oneoffs,p)),debt=total(state.debts.flatMap(d=>frequencyDates({...d,frequency:'Monthly'},p.start,p.end).map(dueDate=>({amount:Number(d.planned)||0,dueDate})))),allowances=Object.values(state.settings.personalAllowances||{Ben:200,Poppy:200}).reduce((sum,v)=>sum+Math.max(0,Number(v)||0),0);let days=Math.round((p.end-p.start)/86400000)+1,flexible=income-bills-debt-allowances;return {income,bills,ones,debt,allowances,flexible,days,daily:days?flexible/days:0}}
-function weeklyData(p){
+function weeklyData(p,todayOverride=null){
  const weeks=weeksFor(p),tx=txFor(p).filter(flexibleTx),budget=periodBudget(p),days=weeks.map(w=>Math.round((w.end-w.start)/86400000)+1);
  const base=[];let assigned=0,totalCents=Math.round(budget.flexible*100),periodDays=days.reduce((x,y)=>x+y,0);
  days.forEach((d,i)=>{const n=i===days.length-1?totalCents-assigned:Math.round(totalCents*d/periodDays);base.push(n);assigned+=n});
  dueItems(state.oneoffs,p).forEach(one=>{const idx=weeks.findIndex(w=>one.dueDate>=w.start&&one.dueDate<=w.end);if(idx<0)return;const amount=Math.round(Number(one.amount||0)*100),weights=days.map((d,i)=>i===idx?0:d),sum=weights.reduce((x,y)=>x+y,0);base[idx]+=amount;if(!sum)return;let left=amount;const targets=weights.map((d,i)=>({i,d})).filter(x=>x.d);targets.forEach((x,j)=>{const cut=j===targets.length-1?left:Math.round(amount*x.d/sum);base[x.i]-=cut;left-=cut})});
  const txByWeek=weeks.map(w=>tx.filter(t=>{const d=parse(t.date);return d>=w.start&&d<=w.end}));
  const actual=txByWeek.map(a=>Math.round(a.reduce((s,t)=>s+Number(t.amount||0),0)*100));
- const today=new Date();today.setHours(0,0,0,0);
+ const today=new Date(todayOverride||new Date());today.setHours(0,0,0,0);
  const current=weeks.findIndex(w=>today>=w.start&&today<=w.end),before=today<p.start,after=today>p.end;
  const active=before?-1:after?weeks.length:current;
  const remainingDays=days.map((d,i)=>i<active?0:(i===active&&!before&&!after?Math.max(0,Math.round((weeks[i].end-today)/86400000)+1):d));
