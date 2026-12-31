@@ -1,0 +1,17 @@
+{
+  "name": "Our Money",
+  "short_name": "Our Money",
+  "start_url": "/our-money/",
+  "scope": "/our-money/",
+  "display": "standalone",
+  "background_color": "#f8f2e9",
+  "theme_color": "#f6eee5",
+  "icons": [
+    {
+      "src": "brand-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
