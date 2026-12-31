@@ -3,7 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#f7f7f4">
+<meta name="theme-color" content="#f6eee5">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="brand-icon.svg">
+<link rel="apple-touch-icon" href="apple-touch-icon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Our Money">
 <title>Our Money</title>
 <style>
 :root{--bg:#f6eee5;--card:#fffaf4;--ink:#30291f;--muted:#80766a;--line:#e9ded1;--ben:#f4d28c;--poppy:#efc5bd;--joint:#c8cdb1;--green:#71805a;--amber:#b86c43;--red:#b85d50;--accent:#465333}
@@ -71,22 +76,23 @@ body{font-size:14px}
 #omAuthMsg{white-space:pre-wrap;min-height:22px;font-size:13px;color:#526458;margin-top:12px}
 #omAuthSignout{position:static;z-index:auto;background:#e8eee8;color:#28352e;border:0;border-radius:9px;padding:9px 10px;font-size:12px;font-weight:650;margin:0;white-space:nowrap}
 
-/* Our Money intertwined OM brand mark */
-.brand-with-mark{display:flex;align-items:center;gap:7px;min-height:39px;padding-right:0}
-.om-logo-mark{display:block;width:42px;height:34px;flex:0 0 auto;overflow:visible}
-.brand-with-mark .brand-heart{font-size:17px;margin-left:0}
+/* Approved Our Money serif botanical brand */
+.brand-with-mark{display:flex;align-items:center;gap:8px;min-height:39px;padding-right:0}
+.om-logo-mark{display:block;width:46px;height:39px;flex:0 0 auto;object-fit:contain}
+.brand-with-mark .brand-heart{display:none}
+.brand-with-mark .brand{font-family:Georgia, 'Times New Roman', serif;font-size:22px;font-weight:400;letter-spacing:0;color:#173f2a}
 .login-brand{display:flex;flex-direction:column;align-items:center;text-align:center;margin:0 auto 12px}
-.login-brand .om-logo-mark{width:142px;height:112px;margin:0 auto 2px}
-.login-wordmark{font-family:inherit;font-size:30px;letter-spacing:-1px;font-weight:650;color:#263d2a}
+.login-brand .om-full-logo{display:block;width:min(100%,250px);height:auto;margin:0 auto 2px}
+.login-wordmark{display:none}
 #omAuthGate .om-panel>p{text-align:center;margin:4px 0 16px}
-@media(max-width:480px){.om-logo-mark{width:38px;height:31px}.login-brand .om-logo-mark{width:132px;height:104px}}
+@media(max-width:480px){.om-logo-mark{width:42px;height:36px}.brand-with-mark .brand{font-size:20px}.login-brand .om-full-logo{width:min(100%,225px)}}
 </style></head>
 <body>
-<div id="omAuthGate"><div class="om-panel"><div class="login-brand"><svg class="om-logo-mark" viewBox="0 0 600 450" role="img" aria-label="Our Money intertwined serif O and M with a growing vine"><text x="40" y="395" font-family="Georgia, 'Times New Roman', serif" font-size="430" font-weight="600" fill="#263d2a">O</text><text x="250" y="395" font-family="Georgia, 'Times New Roman', serif" font-size="345" font-weight="600" fill="#263d2a">M</text><path d="M65 342C190 350 286 280 360 175C407 109 443 61 510 28" fill="none" stroke="#879963" stroke-width="10" stroke-linecap="round"/><path d="M438 91C432 39 461 12 519 5C526 62 496 94 438 91Z" fill="#879963"/><path d="M260 270C210 265 185 237 183 190C232 190 262 219 260 270Z" fill="#a0aa7a"/></svg><div class="login-wordmark">Our Money</div></div><p>Sign in to access your household app.</p>
+<div id="omAuthGate"><div class="om-panel"><div class="login-brand"><img class="om-full-logo" src="brand-logo.svg" alt="Our Money"></div><p>Sign in to access your household app.</p>
 <form id="omLoginForm"><label for="omEmail">Email address</label><input id="omEmail" type="email" autocomplete="username" required value="ben.boothroyd90@gmail.com"><label for="omPassword">Password</label><input id="omPassword" type="password" autocomplete="current-password" required><button id="omLoginButton" type="submit">Sign in</button></form>
 <button id="omForgot" type="button" style="background:#e8eee8;color:#28352e;margin-top:9px">Forgot password?</button><form id="omPasswordResetForm" style="display:none"><label for="omNewPassword">Choose a new password</label><input id="omNewPassword" type="password" autocomplete="new-password" minlength="8" required><button type="submit">Save new password</button></form><div id="omAuthMsg" role="status">Secure household sign-in</div></div></div>
 <div class="app">
- <header class="top"><div><div class="brand-wrap"><div class="brand brand-with-mark"><svg class="om-logo-mark" viewBox="0 0 600 450" role="img" aria-label="Our Money intertwined serif O and M with a growing vine"><text x="40" y="395" font-family="Georgia, 'Times New Roman', serif" font-size="430" font-weight="600" fill="#263d2a">O</text><text x="250" y="395" font-family="Georgia, 'Times New Roman', serif" font-size="345" font-weight="600" fill="#263d2a">M</text><path d="M65 342C190 350 286 280 360 175C407 109 443 61 510 28" fill="none" stroke="#879963" stroke-width="10" stroke-linecap="round"/><path d="M438 91C432 39 461 12 519 5C526 62 496 94 438 91Z" fill="#879963"/><path d="M260 270C210 265 185 237 183 190C232 190 262 219 260 270Z" fill="#a0aa7a"/></svg><span class="brand-heart" aria-hidden="true">♡</span></div><svg class="header-sprig" viewBox="0 0 116 82" aria-hidden="true"><path d="M9 76C34 57 52 36 83 5" fill="none" stroke="#68764d" stroke-width="2.2" stroke-linecap="round"/><path d="M28 61C10 59 4 48 7 37C22 38 31 47 28 61Z" fill="#87956a"/><path d="M43 48C27 40 25 28 32 18C45 26 50 37 43 48Z" fill="#718257"/><path d="M56 35C49 19 54 8 66 3C73 18 69 29 56 35Z" fill="#a0a77c"/><path d="M61 31C75 31 85 23 85 11C70 10 62 18 61 31Z" fill="#7d8b5e"/><path d="M34 57C45 64 56 63 64 54C52 46 41 48 34 57Z" fill="#a0a77c"/><path d="M77 14C90 21 102 17 109 7C96 -1 84 2 77 14Z" fill="#87956a"/></svg><div class="sub">HOUSEHOLD FINANCES</div></div></div><div class="top-actions"><button class="btn smallbtn" id="addQuick">＋ Add</button><button id="omAuthSignout" type="button" style="display:none">Sign out</button></div></header>
+ <header class="top"><div><div class="brand-wrap"><div class="brand brand-with-mark"><img class="om-logo-mark" src="brand-icon.svg" alt=""><span>Our Money</span></div><svg class="header-sprig" viewBox="0 0 116 82" aria-hidden="true"><path d="M9 76C34 57 52 36 83 5" fill="none" stroke="#68764d" stroke-width="2.2" stroke-linecap="round"/><path d="M28 61C10 59 4 48 7 37C22 38 31 47 28 61Z" fill="#87956a"/><path d="M43 48C27 40 25 28 32 18C45 26 50 37 43 48Z" fill="#718257"/><path d="M56 35C49 19 54 8 66 3C73 18 69 29 56 35Z" fill="#a0a77c"/><path d="M61 31C75 31 85 23 85 11C70 10 62 18 61 31Z" fill="#7d8b5e"/><path d="M34 57C45 64 56 63 64 54C52 46 41 48 34 57Z" fill="#a0a77c"/><path d="M77 14C90 21 102 17 109 7C96 -1 84 2 77 14Z" fill="#87956a"/></svg><div class="sub">HOUSEHOLD FINANCES</div></div></div><div class="top-actions"><button class="btn smallbtn" id="addQuick">＋ Add</button><button id="omAuthSignout" type="button" style="display:none">Sign out</button></div></header>
  <div class="period"><button id="prev" aria-label="Previous period">‹</button><select id="periodSelect" aria-label="Budget period"></select><button id="next" aria-label="Next period">›</button><button class="today" id="today">Today</button></div>
  <div class="key"><span><i class="dot ben"></i>Him</span><span><i class="dot poppy"></i>Her</span><span><i class="dot joint"></i>Joint</span><span class="muted" id="dateRange"></span></div>
  <nav class="nav" id="nav">
