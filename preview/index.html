@@ -79,7 +79,7 @@ body{font-size:14px}
 /* Approved transparent botanical logo and matching serif wordmark */
 .brand-wrap{position:relative;display:flex;align-items:center;padding-right:0}
 .brand-with-mark{display:flex;align-items:center;gap:8px;min-height:54px;padding-right:0}
-.om-logo-mark{display:block;width:46px;height:46px;flex:0 0 auto;object-fit:contain;background:transparent}
+.om-logo-mark{display:block;width:54px;height:54px;flex:0 0 auto;object-fit:contain;background:transparent}
 .brand-wordmark{display:block;width:166px;height:40px;object-fit:contain;object-position:left center;background:transparent}
 .header-sprig{display:none}
 .login-brand{display:flex;flex-direction:column;align-items:center;text-align:center;margin:0 auto 12px;background:transparent}
@@ -87,7 +87,7 @@ body{font-size:14px}
 .login-wordmark{display:none}
 #omAuthGate .om-panel>p{text-align:center;margin:4px 0 16px}
 @media(max-width:480px){
- .om-logo-mark{width:42px;height:42px}
+ .om-logo-mark{width:48px;height:48px}
  .brand-wordmark{width:145px;height:36px}
  .login-brand .om-full-logo{width:min(100%,225px)}
 }
@@ -97,7 +97,7 @@ body{font-size:14px}
 <form id="omLoginForm"><label for="omEmail">Email address</label><input id="omEmail" type="email" autocomplete="username" required value="ben.boothroyd90@gmail.com"><label for="omPassword">Password</label><input id="omPassword" type="password" autocomplete="current-password" required><button id="omLoginButton" type="submit">Sign in</button></form>
 <button id="omForgot" type="button" style="background:#e8eee8;color:#28352e;margin-top:9px">Forgot password?</button><form id="omPasswordResetForm" style="display:none"><label for="omNewPassword">Choose a new password</label><input id="omNewPassword" type="password" autocomplete="new-password" minlength="8" required><button type="submit">Save new password</button></form><div id="omAuthMsg" role="status">Secure household sign-in</div></div></div>
 <div class="app">
- <header class="top"><div><div class="brand-wrap"><div class="brand brand-with-mark"><img class="om-logo-mark" src="brand-icon.svg?v=20261231d" alt=""><img class="brand-wordmark" src="brand-wordmark.svg?v=20261231d" alt="Our Money"></div><div class="sub">HOUSEHOLD FINANCES</div></div></div><div class="top-actions"><button class="btn smallbtn" id="addQuick">＋ Add</button><button id="omAuthSignout" type="button" style="display:none">Sign out</button></div></header>
+ <header class="top"><div><div class="brand-wrap"><div class="brand brand-with-mark"><img class="om-logo-mark" src="brand-icon.svg?v=20261231e" alt="Our Money"></div><div class="sub">HOUSEHOLD FINANCES</div></div></div><div class="top-actions"><button class="btn smallbtn" id="addQuick">＋ Add</button><button id="omAuthSignout" type="button" style="display:none">Sign out</button></div></header>
  <div class="period"><button id="prev" aria-label="Previous period">‹</button><select id="periodSelect" aria-label="Budget period"></select><button id="next" aria-label="Next period">›</button><button class="today" id="today">Today</button></div>
  <div class="key"><span><i class="dot ben"></i>Him</span><span><i class="dot poppy"></i>Her</span><span><i class="dot joint"></i>Joint</span><span class="muted" id="dateRange"></span></div>
  <nav class="nav" id="nav">
