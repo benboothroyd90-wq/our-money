@@ -3,7 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#f7f7f4">
+<meta name="theme-color" content="#f6eee5">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="brand-icon.svg">
+<link rel="apple-touch-icon" href="apple-touch-icon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Our Money">
 <title>Our Money</title>
 <style>
 :root{--bg:#f6eee5;--card:#fffaf4;--ink:#30291f;--muted:#80766a;--line:#e9ded1;--ben:#f4d28c;--poppy:#efc5bd;--joint:#c8cdb1;--green:#71805a;--amber:#b86c43;--red:#b85d50;--accent:#465333}
@@ -52,9 +57,13 @@ body{font-size:14px}
 .field input,.field select,.field textarea{padding:9px;font-size:13px}
 .modal{padding:16px 14px calc(20px + env(safe-area-inset-bottom))}
 @media(max-width:420px){.budget-overview{gap:8px}.donut{width:96px;height:96px;flex-basis:96px}.donut:before{inset:8px}.budget-values{padding-left:9px}.budget-card{padding:13px}.brand{font-size:20px}}
-.brand-wrap{position:relative;display:inline-block;padding-right:64px}
-.header-sprig{position:absolute;width:68px;height:50px;right:-1px;top:-10px;opacity:.92;pointer-events:none}
-.brand-heart{color:#a65f42;font-size:1.12em;font-weight:500;display:inline-block;transform:rotate(-12deg);margin-left:2px}
+.brand-wrap{display:inline-flex;flex-direction:column;align-items:flex-start;gap:2px;padding-right:0}
+.brand-logo{display:block;width:158px;height:auto;max-height:112px;object-fit:contain;object-position:left center}
+#omAuthGate .om-logo{display:block;width:min(100%,260px);height:auto;margin:0 auto 12px}
+#omAuthGate .om-panel{text-align:center}
+#omAuthGate form{text-align:left}
+#omAuthGate #omAuthMsg{text-align:center}
+@media(max-width:480px){.brand-logo{width:142px}}
 @media(max-width:480px){.formgrid{grid-template-columns:minmax(0,1fr)}.field{min-width:0}.field input,.field select,.field textarea{width:100%;max-width:100%;min-width:0}.modal{padding-left:16px;padding-right:16px}}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -69,12 +78,12 @@ body{font-size:14px}
 #omAuthSignout{position:fixed;z-index:9999;top:8px;right:8px;background:#e8eee8;color:#28352e;border:0;border-radius:9px;padding:7px 10px;font-size:12px}
 </style></head>
 <body>
-<div id="omAuthGate"><div class="om-panel"><h1>Our Money</h1><p>Sign in to access your household app.</p>
+<div id="omAuthGate"><div class="om-panel"><img class="om-logo" src="brand-logo.svg" alt="Our Money"><p>Sign in to access your household app.</p>
 <form id="omLoginForm"><label for="omEmail">Email address</label><input id="omEmail" type="email" autocomplete="username" required value="ben.boothroyd90@gmail.com"><label for="omPassword">Password</label><input id="omPassword" type="password" autocomplete="current-password" required><button id="omLoginButton" type="submit">Sign in</button></form>
 <button id="omForgot" type="button" style="background:#e8eee8;color:#28352e;margin-top:9px">Forgot password?</button><form id="omPasswordResetForm" style="display:none"><label for="omNewPassword">Choose a new password</label><input id="omNewPassword" type="password" autocomplete="new-password" minlength="8" required><button type="submit">Save new password</button></form><div id="omAuthMsg" role="status">Secure household sign-in</div></div></div>
 <button id="omAuthSignout" type="button" style="display:none">Sign out</button>
 <div class="app">
- <header class="top"><div><div class="brand-wrap"><div class="brand">Our Money <span class="brand-heart" aria-hidden="true">♡</span></div><svg class="header-sprig" viewBox="0 0 116 82" aria-hidden="true"><path d="M9 76C34 57 52 36 83 5" fill="none" stroke="#68764d" stroke-width="2.2" stroke-linecap="round"/><path d="M28 61C10 59 4 48 7 37C22 38 31 47 28 61Z" fill="#87956a"/><path d="M43 48C27 40 25 28 32 18C45 26 50 37 43 48Z" fill="#718257"/><path d="M56 35C49 19 54 8 66 3C73 18 69 29 56 35Z" fill="#a0a77c"/><path d="M61 31C75 31 85 23 85 11C70 10 62 18 61 31Z" fill="#7d8b5e"/><path d="M34 57C45 64 56 63 64 54C52 46 41 48 34 57Z" fill="#a0a77c"/><path d="M77 14C90 21 102 17 109 7C96 -1 84 2 77 14Z" fill="#87956a"/></svg><div class="sub">HOUSEHOLD FINANCES</div></div></div><button class="btn smallbtn" id="addQuick">＋ Add</button></header>
+ <header class="top"><div><div class="brand-wrap"><img class="brand-logo" src="brand-logo.svg" alt="Our Money"><div class="sub">HOUSEHOLD FINANCES</div></div></div><button class="btn smallbtn" id="addQuick">＋ Add</button></header>
  <div class="period"><button id="prev" aria-label="Previous period">‹</button><select id="periodSelect" aria-label="Budget period"></select><button id="next" aria-label="Next period">›</button><button class="today" id="today">Today</button></div>
  <div class="key"><span><i class="dot ben"></i>Him</span><span><i class="dot poppy"></i>Her</span><span><i class="dot joint"></i>Joint</span><span class="muted" id="dateRange"></span></div>
  <nav class="nav" id="nav">
