@@ -8,7 +8,7 @@
   "theme_color": "#f6eee5",
   "icons": [
     {
-      "src": "brand-icon.svg?v=20261231b",
+      "src": "apple-touch-icon.svg?v=20270101a",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
