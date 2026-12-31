@@ -8,7 +8,7 @@
   "theme_color": "#f6eee5",
   "icons": [
     {
-      "src": "brand-icon.svg",
+      "src": "brand-icon.svg?v=20261231b",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
